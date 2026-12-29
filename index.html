@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c10">
+<title>백수 태현의 좀비 아포칼립스</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="브라우저에서 바로 하는 1인칭 좀비 게임. PC와 휴대폰에서 할 수 있습니다.">
+<link rel="icon" href="icon.svg?v=5f7406baff">
+<link rel="stylesheet" href="style.css?v=5f7406baff">
+</head>
+<body>
+<div id="vignette"></div><div id="hurt"></div><div id="hit-dir"><i></i></div><div id="fade"></div>
+
+<div id="hud">
+  <div id="goal"><span>목표</span> <b id="goal-text"></b></div>
+  <div id="shutter"><span id="shutter-text"></span><div class="bar"><i id="shutter-fill"></i></div></div>
+  <div id="cross"><i></i><i></i><i></i><i></i></div><div id="hitmark"></div>
+  <div id="marker"><i></i><span id="marker-text"></span></div>
+  <div id="prompt"></div>
+  <div id="health"><span>체력</span><b id="hp-text"></b><div class="bar"><i id="hp-fill"></i></div></div>
+  <div id="ammo"><span id="gun-name"></span><b id="ammo-text"></b></div>
+  <div id="toast"></div>
+</div>
+<div id="talk"><b id="talk-name"></b><p id="talk-text"></p><small id="talk-more"></small></div>
+
+<div id="touch">
+  <div id="stick"><i></i></div>
+  <button id="t-reload" data-tap="KeyR">장전</button>
+  <button id="t-shove" data-tap="KeyF">밀기</button>
+  <button id="t-swap" data-tap="KeyX">무기</button>
+  <button id="t-use" data-tap="KeyE">조사</button>
+</div>
+<button id="pause-button" data-code="Escape" aria-label="일시정지"><i></i><i></i></button>
+
+<div id="title" class="screen show"><div>
+  <h1><small>백수 태현의</small>좀비 아포칼립스</h1>
+  <p>스물다섯, 할 일 없음. 자고 일어나니 세상이 끝나 있었다.</p>
+  <nav><button id="continue" data-code="continue">이어하기</button><button id="new" data-code="Enter">1장 시작</button><button data-code="KeyH">조작법</button><button data-code="KeyM" class="mute"></button></nav>
+</div></div>
+
+<div id="paused" class="screen"><div>
+  <h2>일시정지</h2>
+  <label>시점 속도 <input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label>
+  <nav><button data-code="Escape">계속하기</button><button data-code="retry">마지막 저장 지점부터</button><button data-code="KeyM" class="mute"></button><button data-code="KeyQ">처음 화면으로</button></nav>
+</div></div>
+
+<div id="dead" class="screen"><div>
+  <h2>태현이 쓰러졌습니다</h2>
+  <p id="dead-tip"></p>
+  <nav><button data-code="Enter">다시 일어나기</button><button data-code="KeyQ">처음 화면으로</button></nav>
+</div></div>
+
+<div id="clear" class="screen"><div>
+  <h2>1장 “늦잠” 끝</h2>
+  <p>다음 이야기: 2장 “치료제를 찾아서” (제작 예정)</p>
+  <table id="stats"></table>
+  <nav><button data-code="Enter">1장 다시 하기</button><button data-code="KeyQ">처음 화면으로</button></nav>
+</div></div>
+
+<div id="help" class="screen"><div>
+  <h2>조작법</h2>
+  <table class="pc">
+    <tr><td>W A S D</td><td>이동 (Shift 누르면 달리기)</td></tr>
+    <tr><td>마우스 / 방향키</td><td>시점</td></tr>
+    <tr><td>마우스 왼쪽 / Space</td><td>공격</td></tr>
+    <tr><td>E</td><td>조사, 대화 넘기기</td></tr>
+    <tr><td>F</td><td>밀쳐내기</td></tr>
+    <tr><td>R</td><td>재장전</td></tr>
+    <tr><td>1 · 2 / 휠</td><td>무기 바꾸기</td></tr>
+    <tr><td>Esc</td><td>일시정지</td></tr>
+  </table>
+  <table class="mobile">
+    <tr><td>왼쪽 화면 끌기</td><td>이동 (끝까지 밀면 달리기)</td></tr>
+    <tr><td>오른쪽 화면 끌기</td><td>시점</td></tr>
+    <tr><td>오른쪽 화면 톡 누르기</td><td>발사, 공격</td></tr>
+    <tr><td>조사 버튼 / 안내 글</td><td>눌러서 줍기, 문 열기</td></tr>
+    <tr><td>화면 누르기</td><td>대화 넘기기</td></tr>
+  </table>
+  <p>머리를 맞히면 훨씬 빨리 쓰러집니다. 총소리는 좀비를 부릅니다.</p>
+  <nav><button data-code="Escape">닫기</button></nav>
+</div></div>
+
+<script src="three.min.js?v=5f7406baff"></script>
+<script src="js/core.js?v=5f7406baff"></script>
+<script src="js/world.js?v=5f7406baff"></script>
+<script src="js/actors.js?v=5f7406baff"></script>
+<script src="js/main.js?v=5f7406baff"></script>
+</body>
+</html>
