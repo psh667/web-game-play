@@ -43,7 +43,7 @@ let zombies = [];
 function addZombie(x, z, o = {}) {
   if (zombies.length >= MAXZ) return null;
   const e = { x, z, yaw: o.yaw ?? rnd(6.28), hp: 100, state: o.idle ? 'idle' : 'chase', speed: rnd(.95, 1.45) * (o.fast ?? 1), scale: rnd(.95, 1.07), skin: new THREE.Color(pickOf(SKIN)), shirt: new THREE.Color(o.shirt ?? pickOf(SHIRT)), pants: new THREE.Color(pickOf(PANTS)), hair: new THREE.Color(o.hair ?? pickOf(HAIR)), bald: o.bald ?? Math.random() < .15,
-    gait: rnd(6.28), limp: rnd(.25, 1), tilt: rnd(-.25, .25), atk: 0, cd: 0, stun: 0, flash: 0, dead: 0, fall: 1, kx: 0, kz: 0, think: rnd(.3), sees: false, open: false, groan: rnd(1, 6), jerk: 0, hold: 0, id: o.id };
+    gait: rnd(6.28), limp: rnd(.25, 1), tilt: rnd(-.25, .25), atk: 0, cd: 0, stun: 0, flash: 0, dead: 0, fall: 1, kx: 0, kz: 0, think: rnd(.3), sees: false, open: false, groan: rnd(1, 6), jerk: 0, twist: 0, hold: 0, id: o.id };
   zombies.push(e); return e;
 }
 const J = Array.from({ length: 6 }, () => new THREE.Matrix4()), T = new THREE.Matrix4(), eu = new THREE.Euler(), qu = new THREE.Quaternion(), va = new THREE.Vector3(), vb = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
@@ -58,9 +58,9 @@ function drawZombies() {
     eu.order = 'YXZ'; joint(root, null, e.x, .12 * drop - sink, e.z, -1.5 * drop * e.fall, e.yaw, 0, sc.setScalar(e.scale)); eu.order = 'XYZ';
     cs.copy(e.skin).lerp(HIT, e.flash * .5); ct.copy(e.shirt).lerp(HIT, e.flash * .5); cp.copy(e.pants);
     const lunge = e.atk > 0 ? Math.sin((1 - e.atk / .5) * Math.PI) : 0, hunch = (e.state === 'idle' ? .42 : .2) + lunge * .35 - e.jerk * .5;
-    joint(body, root, 0, .92 + Math.abs(k) * .025 * walk, 0, hunch, s * .13 * walk, e.tilt * .45 + s * .07 * walk);
+    joint(body, root, 0, .92 + Math.abs(k) * .025 * walk, 0, hunch, s * .13 * walk + e.twist * .9, e.tilt * .45 + s * .07 * walk + e.twist * .5);
     put('torso', body, ct); put('hips', joint(a, root, 0, .92, 0, 0, s * .1 * walk, 0), cp);
-    joint(a, body, .02, .7, .035, -hunch * .6 + .1 - e.jerk * .7 + drop * .3, Math.sin(e.gait * .37) * .22, e.tilt + s * .09); put('head', a, cs); if (!e.bald) put('hair', a, ce.copy(e.hair));
+    joint(a, body, .02, .7, .035, -hunch * .6 + .1 - e.jerk * .7 + drop * .3, Math.sin(e.gait * .37) * .22, e.tilt + s * .09 + e.twist * .7); put('head', a, cs); if (!e.bald) put('hair', a, ce.copy(e.hair));
     const glow = e.dead ? .06 : 1; for (const q of [-1, 1]) put('eye', joint(b, a, q * .035, .014, .088), ce.setRGB(1.15 * glow, 1.0 * glow, .62 * glow));
     for (const q of [-1, 1]) {
       const reach = e.state === 'idle' ? -.15 : -1.15 - lunge * .5 + q * e.tilt * .9, sw = s * q * .16;
@@ -92,27 +92,114 @@ function drawMansik(t, dt, p) {
 }
 
 // ----- 1인칭 손 -----
-const View = { g: new THREE.Group(), kick: 0, swing: 1, shove: 1, sway: { x: 0, y: 0 }, bob: 0, raise: 0 };
-function buildView() {
-  View.g.scale.setScalar(.5); camera.add(View.g); const skin = plain('#dcae8a', { roughness: .6 }), hood = plain('#7c8490', { roughness: 1 });
-  const finger = new THREE.CapsuleGeometry(.0155, .05, 4, 8), palm = new THREE.SphereGeometry(.05, 14, 10);
-  const hand = a => { for (let i = 0; i < 4; i++) add(finger, skin, 0, .036 - i * .029, -.027 + (i === 3 ? .003 : 0), { parent: a, rz: Math.PI / 2, cast: false }); for (const q of [-1, 1]) for (let i = 0; i < 4; i++) add(finger, skin, q * .035, .036 - i * .029, .002, { parent: a, rx: Math.PI / 2, cast: false }); add(palm, skin, 0, -.008, .022, { parent: a, cast: false }).scale.set(.9, 1.3, .62); add(finger, skin, -.034, .05, -.012, { parent: a, rx: 1.35, rz: .25, cast: false }).scale.setScalar(1.15); };
-  const arm = (p, x, y, z, rx, ry) => { const a = new THREE.Group(); a.position.set(x, y, z); a.rotation.set(rx, ry, 0); p.add(a); hand(a); const s = limb(.047, .062, 1.5); add(s, hood, 0, -.02, .06, { parent: a, rx: -1.25, cast: false }); add(new THREE.TorusGeometry(.049, .013, 7, 14), hood, 0, -.03, .085, { parent: a, rx: .3, cast: false }); return a; };
-  View.bat = new THREE.Group(); View.g.add(View.bat); add(makeBat(), plain('#b98a52', { roughness: .45 }), 0, .34, 0, { parent: View.bat, cast: false }); arm(View.bat, 0, -.02, 0, 0, 0); arm(View.bat, 0, .1, 0, .12, .5); for (const y of [-.05, .02, .09]) add(cyl(.0175, .03, 10), M.dark, 0, y, 0, { parent: View.bat, cast: false });
-  View.gun = new THREE.Group(); View.g.add(View.gun); View.gunModel = makePistol(); View.gunModel.scale.setScalar(1.25); View.gun.add(View.gunModel); View.gunModel.traverse(o => o.castShadow = false); arm(View.gun, .003, -.085, .062, .2, .05); View.left = arm(View.gun, -.035, -.105, .035, .25, .62);
-  const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'), r = q.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.25, '#ffd98a'); r.addColorStop(1, '#f700'); q.fillStyle = r; q.fillRect(0, 0, 64, 64); for (let i = 0; i < 6; i++) { q.save(); q.translate(32, 32); q.rotate(i); q.fillStyle = '#ffe9b0aa'; q.fillRect(0, -1.5, 31, 3); q.restore(); }
-  View.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); View.gun.add(View.flash); View.flash.position.set(0, .04, -.27); View.flash.scale.setScalar(.34);
+// 손은 +Y 축 손잡이를 쥔 오른손 모양으로 만든다(+Z 가 손목 쪽). 왼손은 좌우로 뒤집는다.
+function fuse(list) {                                       // [모양, 색 함수] 여러 개를 한 덩어리로
+  const pos = [], nor = [], col = [];
+  for (const [g0, paint] of list) { const g = shade(g0.index ? g0.toNonIndexed() : g0, paint), a = g.attributes; for (let i = 0; i < a.position.array.length; i++) { pos.push(a.position.array[i]); nor.push(a.normal.array[i]); col.push(a.color.array[i]); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
 }
-function drawView(dt, p) {
-  const v = View, run = p.speed > 4, m = Math.min(1, p.speed / 3.2); v.kick = damp(v.kick, 0, 14, dt); v.swing = Math.min(1, v.swing + dt / .46); v.shove = Math.min(1, v.shove + dt / .4); v.raise = damp(v.raise, p.weapon ? 1 : 0, 9, dt);
-  v.sway.x = damp(v.sway.x, clamp(-p.lookDX * 1.3, -.09, .09), 9, dt); v.sway.y = damp(v.sway.y, clamp(p.lookDY * 1.3, -.07, .07), 9, dt);
-  const bx = Math.sin(p.bob) * .014 * m, by = -Math.abs(Math.cos(p.bob)) * .016 * m; v.bat.visible = p.weapon === 'bat'; v.gun.visible = p.weapon === 'pistol'; const sh = Math.sin(v.shove * Math.PI);
-  if (p.weapon === 'bat') {
-    const s = v.swing, k = s < 1 ? Math.sin(Math.min(1, s * 1.5) * Math.PI) : 0, w = s < 1 ? Math.sin(s * Math.PI) : 0;
-    v.bat.position.set(.3 - k * .42 + bx + v.sway.x - sh * .2, -.36 + by + v.sway.y - (1 - v.raise) * .6 + w * .1, -.66 - w * .22 - sh * .25); v.bat.rotation.set(-.28 - k * 1.05, 0, -.22 + k * 1.15 + sh * 1.2);
-  } else {
-    const rl = p.reload > 0 ? Math.sin((1 - p.reload / 1.25) * Math.PI) : 0; v.gun.position.set(.2 + bx + v.sway.x - sh * .12, -.235 + by + v.sway.y - (1 - v.raise) * .5 - rl * .14 - (run ? .06 : 0), -.56 + v.kick * .09 - sh * .2); v.gun.rotation.set(v.kick * .24 + rl * .55 - (run ? .35 : 0), .035 + rl * .35 + (run ? .3 : 0), rl * .45 + sh * .9); v.left.position.y = -.105 - rl * .2; v.gunModel.userData.slide.position.z = -.05 + (p.mag === 0 && !p.reload ? .05 : v.kick * .055); v.flash.material.opacity = v.kick > .72 ? 1 : 0;
+function digit(points, r, r1, knuckles = []) {              // 끝이 둥글고 마디가 도드라진 손가락
+  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), N = 22, R = 10, fr = curve.computeFrenetFrames(N), P = [], idx = [], tone = [], c = new THREE.Vector3();
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, k = knuckles.reduce((s, q) => s + Math.exp(-((t - q) ** 2) / .003), 0), tip = t > .86 ? Math.sqrt(Math.max(0, 1 - ((t - .86) / .14) ** 2)) : 1, w = lerp(r, r1, t) * (1 + k * .09) * Math.max(tip, .02); curve.getPoint(t, c);
+    for (let j = 0; j < R; j++) { const a = j / R * Math.PI * 2, n = fr.normals[i], b = fr.binormals[i], u = Math.cos(a) * w, v = Math.sin(a) * w; P.push(c.x + n.x * u + b.x * v, c.y + n.y * u + b.y * v, c.z + n.z * u + b.z * v); tone.push(k); }
   }
+  for (let i = 0; i < N; i++) for (let j = 0; j < R; j++) { const a = i * R + j, b = i * R + (j + 1) % R; idx.push(a, b, a + R, b, b + R, a + R); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function handGeo(trigger) {
+  const parts = [], skin = (x, y, z) => { const n = .97 + Math.sin(x * 210 + y * 90) * Math.sin(z * 170) * .03, red = clamp(-z * 9, 0, .14); return [n, n * (1 - red), n * (1 - red * 1.15)]; };
+  const at = (deg, r, y) => [Math.cos(deg * Math.PI / 180) * r, y, -Math.sin(deg * Math.PI / 180) * r];
+  const nail = (deg, r, y, w) => { const a = deg * Math.PI / 180, n = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)), up = new THREE.Vector3(0, 1, 0), g = new THREE.SphereGeometry(1, 10, 6); g.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(up, n), up, n).scale(new THREE.Vector3(.0105, w * .74, .0035)).setPosition(n.x * r, y, n.z * r)); parts.push([g, () => [1.12, .95, .93]]); };
+  [[.043, .0146, 222], [.0145, .0152, 228], [-.0145, .0146, 224], [-.042, .0126, 214]].forEach(([y, r, end], i) => {
+    if (trigger && i === 0) { parts.push([digit([[.036, y - .004, .006], [.037, y + .004, -.03], [.03, y + .008, -.066], [.014, y + .006, -.09]], r, .0112, [.35, .68]), skin]); return; }
+    const R = .0195 + r, slope = -.004; parts.push([digit([-14, 22, 62, 102, 142, 182, end].map((d, k) => at(d, R + (k === 0 ? .004 : 0) + (k === 2 || k === 4 ? .0022 : 0), y + slope * k / 6)), r, r * .82, [.3, .64]), skin]); nail(end - 14, R + r * .84, y + slope, r);
+  });
+  const palm = new THREE.SphereGeometry(1, 24, 18), p = palm.attributes.position, f = v => Math.sign(v) * Math.abs(v) ** .72;
+  for (let i = 0; i < p.count; i++) { const x = f(p.getX(i)), y = f(p.getY(i)), z = f(p.getZ(i)), back = clamp(z, 0, 1); p.setXYZ(i, .0325 + x * (.0195 + back * .004) - back * .004, -.001 + y * (.058 - back * .021) - Math.cos(y * 9) * .0012 * (1 - back), .031 + z * .05); }
+  palm.computeVertexNormals(); parts.push([palm, skin]);
+  const heel = new THREE.SphereGeometry(1, 16, 12); heel.scale(.024, .034, .03); heel.translate(.012, .018, .046); parts.push([heel, skin]);  // 엄지 뿌리 살
+  parts.push([digit(trigger ? [[.012, .03, .052], [-.012, .048, .036], [-.0315, .054, .008], [-.034, .053, -.024]] : [[.014, .026, .054], [-.006, .046, .046], [-.033, .047, .03], [-.049, .035, .004]], .0195, .0148, [.55]), skin]);
+  const wrist = new THREE.CylinderGeometry(.028, .032, .06, 16, 2); wrist.rotateX(Math.PI / 2); wrist.scale(.86, 1.05, 1); wrist.translate(.0285, -.001, .083); parts.push([wrist, skin]); const joint2 = new THREE.SphereGeometry(.0295, 16, 12); joint2.translate(.0285, -.001, .112); parts.push([joint2, skin]);
+  return fuse(parts);
+}
+function sleeveGeo() {                                      // 후드티 소매: 골이 진 소매 끝과 주름
+  const prof = [[.034, 0], [.043, .002], [.0455, .012], [.0445, .05], [.047, .058], [.056, .075], [.057, .12], [.0535, .15], [.06, .19], [.0565, .24], [.064, .3], [.068, .5], [.08, 1.5]], g = new THREE.LatheGeometry(prof.map(q => new THREE.Vector2(...q)), 22), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), k = y > .06 ? 1 + Math.sin(a * 3 + y * 34) * .035 : 1 + Math.sin(a * 22) * .012; p.setXYZ(i, p.getX(i) * k, y, p.getZ(i) * k); }
+  g.computeVertexNormals(); return shade(g, (x, y, z) => { const a = Math.atan2(z, x), n = y < .055 ? .74 + (Math.sin(a * 22) > 0 ? .1 : 0) : .92 + Math.sin(a * 3 + y * 34) * .08; return [n, n, n]; });
+}
+// 휘두르기: 잡은 곳 P 와 방망이 방향 D 의 시작·가운데·끝. push 는 맞은 좀비가 밀리는 [옆, 앞], twist 는 화면이 쏠리는 [좌우, 위아래]
+const SWINGS = {
+  left: { A: [.46, -.22, -.5, .88, .42, .2], B: [.06, -.2, -.82, .12, .3, -.95], C: [-.34, -.27, -.58, -.93, .22, -.28], push: [-3.4, 2.4], twist: [1, 0], targets: 3, power: 44 },
+  right: { A: [-.3, -.2, -.52, -.9, .42, .1], B: [.02, -.2, -.82, -.12, .3, -.95], C: [.44, -.27, -.56, .93, .22, -.28], push: [3.4, 2.4], twist: [-1, 0], targets: 3, power: 44 },
+  down: { A: [.2, .06, -.5, .42, .86, .3], B: [.07, -.1, -.82, .14, .42, -.9], C: [-.08, -.36, -.72, -.3, -.5, -.83], push: [0, 1.6], twist: [0, -1], targets: 1, power: 66 },
+  up: { A: [.26, -.52, -.5, .4, -.72, -.56], B: [.1, -.28, -.82, .16, .2, -.96], C: [-.12, 0, -.6, -.42, .88, -.2], push: [0, 5.4], twist: [0, 1], targets: 2, power: 50 },
+  slash: { A: [.4, .06, -.48, .66, .74, .14], B: [.06, -.14, -.82, .06, .26, -.96], C: [-.3, -.36, -.66, -.76, -.36, -.54], push: [-2.4, 2.8], twist: [.75, -.7], targets: 2, power: 54 },
+};
+const View = { g: new THREE.Group(), kick: 0, swing: 1, shove: 1, sway: { x: 0, y: 0 }, bob: 0, raise: 0, kind: 'left', grip: 0, lamp: 0, punch: { x: 0, y: 0, z: 0 }, hit: 0 };
+const SWING_SEC = .5, W0 = .2, W1 = .54;                    // 전체 시간, 휘두르는 구간
+function buildView() {
+  const v = View; v.g.scale.setScalar(.5); camera.add(v.g);
+  const skin = new THREE.MeshStandardMaterial({ color: '#d8b29a', vertexColors: true, roughness: .58 }), hood = new THREE.MeshStandardMaterial({ color: '#7c8490', vertexColors: true, roughness: 1, side: THREE.DoubleSide }), sleeve = sleeveGeo();
+  const make = (geo, side) => { const h = { side, g: new THREE.Group(), arm: add(sleeve, hood, 0, 0, 0, { parent: v.g, cast: false }) }; v.g.add(h.g); h.mesh = add(geo, skin, 0, 0, 0, { parent: h.g, cast: false }); h.mesh.scale.set(side, 1, 1); h.g.traverse(o => o.frustumCulled = false); h.arm.frustumCulled = false; return h; };
+  const fist = handGeo(false); v.R = make(fist, 1); v.L = make(fist, -1); v.fist = fist; v.trigger = handGeo(true);
+  v.bat = new THREE.Group(); v.g.add(v.bat); add(makeBat(), plain('#b98a52', { roughness: .45 }), 0, .34, 0, { parent: v.bat, cast: false }); add(cyl(.0178, .24, 12), M.dark, 0, .02, 0, { parent: v.bat, cast: false }); for (let i = 0; i < 9; i++) add(new THREE.TorusGeometry(.0178, .0016, 5, 14), M.dark, 0, -.09 + i * .027, 0, { parent: v.bat, rx: Math.PI / 2 + .18, cast: false });
+  v.gun = new THREE.Group(); v.g.add(v.gun); v.gunModel = makePistol(); v.gunModel.scale.setScalar(1.25); v.gun.add(v.gunModel); v.gunModel.traverse(o => o.castShadow = false);
+  // 손전등: +Y 가 비추는 쪽
+  const L = v.torch = new THREE.Group(), metal = plain('#23262b', { roughness: .35, metalness: .7 }), o = { parent: L, cast: false }; v.g.add(L); add(cyl(.0195, .2, 18), metal, 0, 0, 0, o); add(cyl(.0195, .05, 18, .034), metal, 0, .12, 0, o); add(cyl(.035, .04, 18), metal, 0, .163, 0, o); add(cyl(.0205, .022, 18), plain('#c9973f', { roughness: .4, metalness: .5 }), 0, -.1, 0, o); add(cyl(.009, .008, 12), plain('#a33327'), 0, -.114, 0, o);
+  for (const y of [.147, .163, .179]) add(new THREE.TorusGeometry(.0355, .002, 5, 20), M.dark, 0, y, 0, { ...o, rx: Math.PI / 2 }); add(new THREE.CircleGeometry(.031, 18), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2, 1.5) }), 0, .1845, 0, { ...o, rx: -Math.PI / 2 });
+  const beam = new THREE.CylinderGeometry(.2, .032, .9, 24, 1, true); beam.translate(0, .635, 0); shade(beam, (x, y) => { const k = clamp(1 - (y - .185) / .9, 0, 1) ** 2; return [k, k * .92, k * .72]; });
+  v.beam = add(beam, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), 0, 0, 0, o);
+  // 휘두른 궤적
+  const N = v.trailN = 22, tg = new THREE.BufferGeometry(), id = []; tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array((N + 1) * 18), 3)); tg.setAttribute('color', new THREE.BufferAttribute(new Float32Array((N + 1) * 18), 3)); for (let i = 0; i < N; i++) for (const k of [0, 1, 3, 4]) { const a = i * 6 + k; id.push(a, a + 1, a + 6, a + 1, a + 7, a + 6); } tg.setIndex(id);
+  v.trail = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false })); v.trail.frustumCulled = false; v.trail.renderOrder = 5; v.g.add(v.trail);
+  const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'), r = q.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.25, '#ffd98a'); r.addColorStop(1, '#f700'); q.fillStyle = r; q.fillRect(0, 0, 64, 64); for (let i = 0; i < 6; i++) { q.save(); q.translate(32, 32); q.rotate(i); q.fillStyle = '#ffe9b0aa'; q.fillRect(0, -1.5, 31, 3); q.restore(); }
+  const star = () => new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+  v.flash = star(); v.gun.add(v.flash); v.flash.position.set(0, .04, -.27); v.flash.scale.setScalar(.34);
+  v.star = star(); v.star.material.depthTest = false; v.star.visible = false; scene.add(v.star);
+}
+const hP = new THREE.Vector3(), hD = new THREE.Vector3(), hE = new THREE.Vector3(), hX = new THREE.Vector3(), hM = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), lP = new THREE.Vector3(), lD = new THREE.Vector3(), bP = new THREE.Vector3(), bD = new THREE.Vector3(), tP = new THREE.Vector3(), tD = new THREE.Vector3();
+// 손을 P 에서 D 방향 손잡이를 쥐게 놓고, 손목이 팔꿈치 쪽을 보게 돌린 뒤 소매를 잇는다
+function placeHand(h, P, D, ex, ey, ez) {
+  hE.set(ex, ey, ez).sub(P).addScaledVector(D, -hD.set(ex, ey, ez).sub(P).dot(D)); if (hE.lengthSq() < 1e-5) hE.set(0, 0, 1); hE.normalize(); hX.crossVectors(D, hE).normalize();
+  h.g.position.copy(P); h.g.quaternion.setFromRotationMatrix(hM.makeBasis(hX, D, hE)); h.g.updateMatrix(); hD.set(.0285 * h.side, -.001, .11).applyMatrix4(h.g.matrix); h.arm.position.copy(hD); h.arm.quaternion.setFromUnitVectors(UP, hE.set(ex, ey, ez).sub(hD).normalize());
+}
+// 휘두르는 구간 u(0~1)의 방망이 자세. 가운데 자세를 지나는 곡선
+function swingPose(s, u, P, D) { const a = 1 - u, i0 = a * a, i1 = 2 * a * u, i2 = u * u, q = k => { const m = 2 * s.B[k] - (s.A[k] + s.C[k]) / 2; return i0 * s.A[k] + i1 * m + i2 * s.C[k]; }; P.set(q(0), q(1), q(2)); D.set(q(3), q(4), q(5)).normalize(); }
+const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+function drawTrail(s, t, ws) {
+  const v = View, on = t > W0 && t < W1 + .24; v.trail.visible = on; if (!on) return; const pos = v.trail.geometry.attributes.position, col = v.trail.geometry.attributes.color, head = strike(t), tail = clamp((t - W0 - .1) / (W1 - W0 + .1), 0, 1), fade = clamp(1 - (t - W1) / .24, 0, 1);
+  const hot = v.hit > 0 ? 1.4 : 1, put3 = (n, q, w, b) => { pos.setXYZ(n, q.x, q.y, q.z); col.setXYZ(n, b * w * hot, b * w * .88 * hot, b * w * .64); };
+  for (let i = 0; i <= v.trailN; i++) {
+    const k = i / v.trailN, u = lerp(tail, head, k), b = k ** 1.4 * fade, n = i * 6; swingPose(s, u, tP, tD); tP.x *= ws; [[.28, 0], [.56, .3], [.78, .8]].forEach(([len, w], j) => put3(n + j, hP.copy(tP).addScaledVector(tD, len), w, b));
+    hX.copy(tP).addScaledVector(tD, .74); swingPose(s, u + .02, hE, hD); hE.x *= ws; hE.addScaledVector(hD, .74).sub(hX).cross(hX).normalize().multiplyScalar(.012 + .05 * k); for (const j of [-1, 0, 1]) put3(n + 4 + j, hP.copy(hX).addScaledVector(hE, j), j ? 0 : 1.1, b);
+  }
+  pos.needsUpdate = col.needsUpdate = true;
+}
+const strike = t => { const x = clamp((t - W0) / (W1 - W0), 0, 1); return x * x * (2.4 - 1.4 * x); };
+function drawView(dt, p) {
+  const v = View, run = p.speed > 4, m = Math.min(1, p.speed / 3.2), bat = p.weapon === 'bat', gun = p.weapon === 'pistol'; v.kick = damp(v.kick, 0, 14, dt); v.swing = Math.min(1, v.swing + dt / SWING_SEC); v.shove = Math.min(1, v.shove + dt / .4); v.raise = damp(v.raise, p.weapon ? 1 : 0, 9, dt); v.hit = Math.max(0, v.hit - dt * 5);
+  v.sway.x = damp(v.sway.x, clamp(-p.lookDX * 1.3, -.09, .09), 9, dt); v.sway.y = damp(v.sway.y, clamp(p.lookDY * 1.3, -.07, .07), 9, dt);
+  // 좁은 세로 화면에서는 손을 가운데로 모은다
+  const ws = clamp(Math.tan(camera.fov * Math.PI / 360) * camera.aspect / .95, .56, 1), bx = Math.sin(p.bob) * .014 * m, by = -Math.abs(Math.cos(p.bob)) * .016 * m, sh = Math.sin(v.shove * Math.PI), rl = p.reload > 0 ? Math.sin((1 - p.reload / 1.25) * Math.PI) : 0, low = 1 - v.raise, s = SWINGS[v.kind], t = v.swing;
+  v.bat.visible = bat; v.gun.visible = gun; v.R.g.visible = v.R.arm.visible = !!p.weapon; const busy = (bat && (t < .8 || v.shove < .9)) || (gun && rl > 0); v.grip = damp(v.grip, busy ? 1 : 0, busy ? 30 : 9, dt); v.lamp = damp(v.lamp, talkHold && step === 'room' ? 0 : 1, 6, dt);
+  // 왼손: 평소에는 손전등
+  lP.set(-.36 * ws - bx * .8 + v.sway.x, -.33 + by * 1.2 + v.sway.y - (1 - v.lamp) * .7 - (run ? .05 : 0), -.62); lD.set(.1 + Math.sin(p.bob) * .03 * m, .13 - (run ? .12 : 0), -1).normalize(); v.torch.position.copy(lP).addScaledVector(lD, .055); v.torch.position.y -= v.grip * .75; v.torch.position.x -= v.grip * .15; v.torch.quaternion.setFromUnitVectors(UP, lD); v.torch.visible = v.grip < .95; v.beam.material.opacity = .13 * (1 - v.grip);
+  Light.torch.position.set(-.13 * ws, -.12, -.52); Light.torch.target.position.set(Math.sin(p.bob) * .12 * m, -.05 - v.grip * .7 + by * 4, -6);
+  if (bat) {
+    bP.set(.3 * ws, -.37, -.66); bD.set(.2, .93, -.3);
+    if (t < 1) { if (t < W0) { swingPose(s, 0, tP, tD); const k = smooth(t / W0); tP.x *= ws; bP.lerp(tP, k); bD.lerp(tD, k); } else { swingPose(s, strike(t), tP, tD); tP.x *= ws; const k = 1 - smooth((t - .68) / .32); bP.lerp(tP, k); bD.lerp(tD, k); } }
+    bP.x += bx + v.sway.x - sh * .12; bP.y += by + v.sway.y - low * .6; bP.z -= sh * .22; bD.lerp(tD.set(-.96, .22, -.1), sh * .85).normalize();
+    v.bat.position.copy(bP); v.bat.quaternion.setFromUnitVectors(UP, bD); v.R.mesh.geometry = v.fist; placeHand(v.R, hP.copy(bP).addScaledVector(bD, -.03), bD, .46 * ws, -.85, -.02);
+    lP.lerp(hP.copy(bP).addScaledVector(bD, .085 + sh * .12), v.grip); lD.lerp(bD, v.grip).normalize();
+  } else if (gun) {
+    v.gun.position.set(.2 * ws + bx + v.sway.x - sh * .12, -.235 + by + v.sway.y - low * .5 - rl * .1 - (run ? .06 : 0), -.56 + v.kick * .09 - sh * .2); v.gun.rotation.set(v.kick * .24 + rl * .5 - (run ? .35 : 0), .035 + rl * .35 + (run ? .3 : 0), rl * .4 + sh * .9); v.gun.updateMatrix();
+    v.gunModel.userData.slide.position.z = -.05 + (p.mag === 0 && !p.reload ? .05 : v.kick * .055); v.flash.material.opacity = v.kick > .72 ? 1 : 0; v.R.mesh.geometry = v.trigger; bD.set(0, .96, -.27).transformDirection(v.gun.matrix); placeHand(v.R, hP.set(0, -.082, .05).applyMatrix4(v.gun.matrix), bD, .42 * ws, -.8, .1);
+    lP.lerp(hP.set(-.004, -.15 - rl * .12, .062).applyMatrix4(v.gun.matrix), v.grip); lD.lerp(bD, v.grip).normalize();
+  }
+  placeHand(v.L, lP, lD, -.5 * ws, -.85, -.05); drawTrail(s, bat ? t : 1, ws);
+  const st = v.star; if (st.visible) { st.userData.t += dt; const k = st.userData.t / .16; st.visible = k < 1; st.scale.setScalar(.35 + k * .75); st.material.opacity = (1 - k) * (1 - k); }
+  for (const a of ['x', 'y', 'z']) v.punch[a] = damp(v.punch[a], 0, 11, dt);
 }
 
 // ----- 입자 -----
@@ -121,6 +208,6 @@ const Dust = { n: 360, at: 0, list: [] };
   const g = Dust.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Dust.n * 3).fill(-50), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(Dust.n * 3), 3));
   const p = new THREE.Points(g, new THREE.PointsMaterial({ size: .045, vertexColors: true })); p.frustumCulled = false; scene.add(p); for (let i = 0; i < Dust.n; i++) Dust.list.push({ life: 0 });
 }
-function puff(x, y, z, n, v, color, life = .5) { const P = Dust.g.attributes.position, C = Dust.g.attributes.color, c = puff.c.set(color); for (let k = 0; k < n; k++) { const i = Dust.at = (Dust.at + 1) % Dust.n; Dust.list[i] = { life: life * rnd(.5, 1.4), vx: rnd(-v, v), vy: rnd(0, v), vz: rnd(-v, v) }; P.setXYZ(i, x, y, z); C.setXYZ(i, c.r, c.g, c.b); } C.needsUpdate = true; }
+function puff(x, y, z, n, v, color, life = .5, bx = 0, by = 0, bz = 0) { const P = Dust.g.attributes.position, C = Dust.g.attributes.color, c = puff.c.set(color); for (let k = 0; k < n; k++) { const i = Dust.at = (Dust.at + 1) % Dust.n; Dust.list[i] = { life: life * rnd(.5, 1.4), vx: rnd(-v, v) + bx, vy: rnd(0, v) + by, vz: rnd(-v, v) + bz }; P.setXYZ(i, x, y, z); C.setXYZ(i, c.r, c.g, c.b); } C.needsUpdate = true; }
 puff.c = new THREE.Color();
 function drawDust(dt) { const P = Dust.g.attributes.position; Dust.list.forEach((d, i) => { if (d.life <= 0) return; d.life -= dt; d.vy -= 7 * dt; if (d.life <= 0) P.setXYZ(i, 0, -50, 0); else P.setXYZ(i, P.getX(i) + d.vx * dt, Math.max(.02, P.getY(i) + d.vy * dt), P.getZ(i) + d.vz * dt); }); P.needsUpdate = true; }

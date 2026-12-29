@@ -100,6 +100,7 @@ const Sound = {
   step(run) { this.noise(0.09, run ? 0.09 : 0.05, rnd(350, 600)); },
   shot() { this.noise(0.28, 0.55, 2600); this.noise(0.05, 0.5, 9000); this.tone(170, 0.16, 'square', 45, 0.25); },
   swing() { this.noise(0.2, 0.13, 900, null, 'bandpass', 0.06); },
+  crack(at, kill) { this.noise(.05, .75, 3800, at, 'bandpass'); this.noise(.16, .7, 900, at); this.tone(190, .09, 'square', 70, .3, at, 0, 1400); this.tone(82, kill ? .3 : .2, 'sine', 34, .8, at); if (kill) this.noise(.22, .4, 480, at, 'lowpass', .03); },
   thud(at, hard) { this.noise(0.13, 0.5, hard ? 1200 : 600, at); this.tone(hard ? 150 : 100, 0.13, 'sine', 50, 0.5, at); },
   click(f = 1800) { this.noise(0.03, 0.2, f, null, 'highpass'); },
   door(at) { this.noise(0.5, 0.12, 1400, at, 'bandpass', 0.1); this.tone(210, 0.6, 'sawtooth', 320, 0.03, at, 0.1, 900); },

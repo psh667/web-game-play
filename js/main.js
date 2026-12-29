@@ -2,7 +2,7 @@
 // 1장 "늦잠"의 규칙과 진행
 const LINE = -46.5;                                          // 편의점 입구
 const STEPS = ['room', 'hall', 'alley', 'street', 'armed', 'store', 'defend', 'tv'];
-const player = { x: 0, z: 0, y: 1.62, yaw: 0, pitch: 0, hp: 100, weapon: null, has: {}, mag: 12, ammo: 48, cool: 0, reload: 0, shoveCd: 0, speed: 0, bob: 0, vx: 0, vz: 0, lookDX: 0, lookDY: 0, sinceHit: 9, recoil: 0 };
+const player = { x: 0, z: 0, y: 1.62, yaw: 0, pitch: 0, hp: 100, weapon: null, has: {}, mag: 12, ammo: 48, cool: 0, reload: 0, shoveCd: 0, speed: 0, bob: 0, vx: 0, vz: 0, lookDX: 0, lookDY: 0, sinceHit: 9, recoil: 0, lastSwing: -9 };
 const stats = { kills: 0, heads: 0, shots: 0, hits: 0, time: 0, deaths: 0 };
 let state = 'title', step = 'room', checkpoint = 'room', time = 0, shake = 0, hurt = 0, fade = 0, fadeTo = 0, hitDir = null, hitMark = 0, spread = 0;
 let goal = null, talkQ = [], talkT = 0, talkHold = false, talkDone = null, talkLook = null, taken = {}, shut = 0, spawnT = 0, spawned = 0, timers = [], tvOn = false, ease = 0, stuck = false, ammoCd = 0, dropT = -1;
@@ -77,18 +77,18 @@ function startDefend() {
 
 // ----- 조사할 수 있는 것 -----
 const things = [
-  { id: 'phone', x: -1.25, y: .1, z: 4.2, text: '휴대폰 보기', ok: () => step === 'room' && !taken.phone && !talkHold && goal?.x, act() { taken.phone = 1; say([['', '문자: “닥터제약 신약 시험 참가비 30만 원이 입금되었습니다.”'], ['태현', '지난달 그 알바비네. 약 한 알 먹고 삼십만 원이면 꿀이지.']]); } },
-  { id: 'bat', x: 2.72, y: .6, z: 3.35, text: '야구방망이 들기', ok: () => step === 'room' && !player.has.bat && goal?.x, act() { player.has.bat = true; player.weapon = 'bat'; World.items.bat.visible = false; Sound.pickup(); setGoal('방에서 나가기', 1.5, 0, 1.2, '문'); say([['태현', '중학교 때 산 건데 이걸 이렇게 쓰네.']]); } },
-  { id: 'doorRoom', x: 1.5, y: 1.1, z: .05, text: '문 열기', ok: () => step === 'room' && player.has.bat, act() { setDoor('room', true); step = 'hall'; setGoal('건물 밖으로 나가기', 12.1, -1.1, 1.2, '출구'); World.nightTo = .1; } },
-  { id: 'note', x: 1.5, y: 1.5, z: -.05, r: 1.5, text: '쪽지 읽기', ok: () => step === 'hall' && !taken.note && player.z < 0, act() { taken.note = 1; say([['태현', '“월세 밀린 거 3개월째”… 이 난리에도 이건 그대로네.']]); } },
-  { id: 'doorExit', x: 12.1, y: 1.1, z: -1.1, text: '문 열기', ok: () => step === 'hall', act() { setDoor('exit', true); step = 'alley'; setGoal('골목을 지나 큰길로 가기', 14.3, -31, 1.4, '큰길'); World.nightTo = .25; after(1.2, () => say([['주민', '총각! 거기 있지 말고 뛰어! 큰길 건너 편의점에 사람 있어!'], ['태현', '저건… 사람이 아니잖아.']])); } },
-  { id: 'pistol', x: 23.3, y: .15, z: -38.6, r: 2.6, text: '권총 줍기', ok: () => !player.has.pistol && (step === 'street' || step === 'alley'), act() { player.has.pistol = true; player.weapon = 'pistol'; View.raise = 0; World.items.pistol.visible = false; Sound.pickup(); Sound.click(); step = 'armed'; checkpoint = 'armed'; saved.set('cp', 'armed'); World.nightTo = .5; armedGoal(); toast('권총을 얻었습니다'); armedWave(); say([['태현', '군대에서 쏴 본 게 다인데… 머리를 노리자.'], ['만식', '그렇지! 이제 이리로 와! 얼른!']]); } },
-  { id: 'mansik', x: 17.6, y: 1.4, z: -53, r: 3, text: '만식에게 말 걸기', ok: () => step === 'store', act() {
+  { id: 'phone', x: -1.25, y: .1, z: 4.2, text: '보기', ok: () => step === 'room' && !taken.phone && !talkHold && goal?.x, act() { taken.phone = 1; say([['', '문자: “닥터제약 신약 시험 참가비 30만 원이 입금되었습니다.”'], ['태현', '지난달 그 알바비네. 약 한 알 먹고 삼십만 원이면 꿀이지.']]); } },
+  { id: 'bat', x: 2.72, y: .6, z: 3.35, text: '들기', ok: () => step === 'room' && !player.has.bat && goal?.x, act() { player.has.bat = true; player.weapon = 'bat'; World.items.bat.visible = false; Sound.pickup(); setGoal('방에서 나가기', 1.5, 0, 1.2, '문'); say([['태현', '중학교 때 산 건데 이걸 이렇게 쓰네.']]); } },
+  { id: 'doorRoom', x: 1.5, y: 1.1, z: .05, text: '열기', ok: () => step === 'room' && player.has.bat, act() { setDoor('room', true); step = 'hall'; setGoal('건물 밖으로 나가기', 12.1, -1.1, 1.2, '출구'); World.nightTo = .1; } },
+  { id: 'note', x: 1.5, y: 1.5, z: -.05, r: 1.5, text: '읽기', ok: () => step === 'hall' && !taken.note && player.z < 0, act() { taken.note = 1; say([['태현', '“월세 밀린 거 3개월째”… 이 난리에도 이건 그대로네.']]); } },
+  { id: 'doorExit', x: 12.1, y: 1.1, z: -1.1, text: '열기', ok: () => step === 'hall', act() { setDoor('exit', true); step = 'alley'; setGoal('골목을 지나 큰길로 가기', 14.3, -31, 1.4, '큰길'); World.nightTo = .25; after(1.2, () => say([['주민', '총각! 거기 있지 말고 뛰어! 큰길 건너 편의점에 사람 있어!'], ['태현', '저건… 사람이 아니잖아.']])); } },
+  { id: 'pistol', x: 23.3, y: .15, z: -38.6, r: 2.6, text: '줍기', ok: () => !player.has.pistol && (step === 'street' || step === 'alley'), act() { player.has.pistol = true; player.weapon = 'pistol'; View.raise = 0; World.items.pistol.visible = false; Sound.pickup(); Sound.click(); step = 'armed'; checkpoint = 'armed'; saved.set('cp', 'armed'); World.nightTo = .5; armedGoal(); toast('권총을 얻었습니다'); armedWave(); say([['태현', '군대에서 쏴 본 게 다인데… 머리를 노리자.'], ['만식', '그렇지! 이제 이리로 와! 얼른!']]); } },
+  { id: 'mansik', x: 17.6, y: 1.4, z: -53, r: 3, text: '대화', ok: () => step === 'store', act() {
     if (zombies.some(e => !e.dead && Math.hypot(e.x - player.x, e.z - player.z) < 11 && e.state === 'chase')) return say([['만식', '뒤, 뒤! 쟤네부터 어떻게 좀 해 봐!']]);
     say([['만식', '태현이 맞지? 살아 있었네! 너 외상값 사만 칠천 원 있는 거 알지?'], ['태현', '사장님, 지금 그게 중요해요?'], ['만식', '중요하지! 아무튼 셔터가 고장 나서 손으로 돌려야 돼. 그동안 네가 입구 좀 막아.'], ['태현', '저 혼자요?'], ['만식', '외상값 까 줄게.'], ['태현', '…해 보죠.']], { hold: true, look: Mansik, done: () => { checkpoint = 'defend'; saved.set('cp', 'defend'); World.nightTo = .9; startDefend(); } }); } },
-  { id: 'ammo', x: 16.6, y: 1.3, z: -51.3, r: 2.4, text: '탄약 챙기기', ok: () => player.has.pistol && ammoCd <= 0 && player.ammo < 72, act() { player.ammo = Math.min(96, player.ammo + 48); ammoCd = 14; Sound.pickup(); toast('탄약 +48'); } },
-  ...['med1', 'med2', 'med3', 'med4'].map((id, i) => { const [x, z] = [[14.8, -6.5], [9.2, -49], [17.7, -57], [22.6, -45.6]][i]; return { id, x, y: .3, z, r: 2.3, text: '구급상자 쓰기', ok: () => !taken[id] && player.hp < 100, act() { taken[id] = 1; World.items[id].visible = false; player.hp = Math.min(100, player.hp + 50); Sound.pickup(); toast('체력 +50'); } }; }),
-  { id: 'tv', x: 14.9, y: 2, z: -57.5, r: 4.5, text: 'TV 보기', ok: () => step === 'tv' && tvOn, act() { step = 'end'; say([['미스터 닥터', '시민 여러분, 안심하십시오. 저 미스터 닥터가 치료제를 완성했습니다.'], ['미스터 닥터', '살고 싶은 분은 닥터타워로 오십시오. 한 분도 빠짐없이… 환영합니다.'], ['만식', '들었지? 치료제래! 저 양반 옛날에 시장에서 만병통치약 팔던 사람 같긴 한데….'], ['태현', '그래도 다른 방법이 없잖아요. 가요, 닥터타워로.'], ['무전기', '(치직) …그 방송… 믿지 마라….'], ['태현', '…방금 뭐였지?']], { hold: true, look: { x: 14.9, z: -57.9, y: 2.2 }, done: finish }); } },
+  { id: 'ammo', x: 16.6, y: 1.3, z: -51.3, r: 2.4, text: '챙기기', ok: () => player.has.pistol && ammoCd <= 0 && player.ammo < 72, act() { player.ammo = Math.min(96, player.ammo + 48); ammoCd = 14; Sound.pickup(); toast('탄약 +48'); } },
+  ...['med1', 'med2', 'med3', 'med4'].map((id, i) => { const [x, z] = [[14.8, -6.5], [9.2, -49], [17.7, -57], [22.6, -45.6]][i]; return { id, x, y: .3, z, r: 2.3, text: '치료', ok: () => !taken[id] && player.hp < 100, act() { taken[id] = 1; World.items[id].visible = false; player.hp = Math.min(100, player.hp + 50); Sound.pickup(); toast('체력 +50'); } }; }),
+  { id: 'tv', x: 14.9, y: 2, z: -57.5, r: 4.5, text: '보기', ok: () => step === 'tv' && tvOn, act() { step = 'end'; say([['미스터 닥터', '시민 여러분, 안심하십시오. 저 미스터 닥터가 치료제를 완성했습니다.'], ['미스터 닥터', '살고 싶은 분은 닥터타워로 오십시오. 한 분도 빠짐없이… 환영합니다.'], ['만식', '들었지? 치료제래! 저 양반 옛날에 시장에서 만병통치약 팔던 사람 같긴 한데….'], ['태현', '그래도 다른 방법이 없잖아요. 가요, 닥터타워로.'], ['무전기', '(치직) …그 방송… 믿지 마라….'], ['태현', '…방금 뭐였지?']], { hold: true, look: { x: 14.9, z: -57.9, y: 2.2 }, done: finish }); } },
 ];
 let focus = null;
 function findThing() {
@@ -128,9 +128,24 @@ function shoot() {
   spread = Math.min(1, spread + .3); p.recoil += .022; View.kick = 1; Light.muzzle.intensity = 26; shake = Math.max(shake, .1); Sound.shot(); noiseAt(p.x, p.z, 26);
 }
 function reload() { const p = player; if (p.weapon !== 'pistol' || p.reload > 0 || p.mag >= 12 || p.ammo <= 0) return; p.reload = 1.25; Sound.click(900); after(.55, () => Sound.click(1400)); after(1.05, () => { Sound.click(2200); Sound.thud(null, true); }); }
+// 멈춰 있거나 앞으로 갈 때는 다섯 방향을 번갈아, 옆으로 갈 때는 그쪽으로, 물러설 때는 올려친다
+const COMBO = ['left', 'right', 'down', 'slash', 'up']; let combo = 0, hitStop = 0;
 function swing() {
-  const p = player; p.cool = .56; View.swing = 0; Sound.swing(); after(.13, () => {
-    let n = 0; const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw); for (const e of zombies.filter(e => !e.dead).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))) { const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz); if (d > 2 || (dx * fx + dz * fz) / (d || 1) < .62 || n >= 2) continue; n++; const head = p.pitch > -.35 && n === 1 && Math.random() < .5; damage(e, head ? 60 : 42, head, dx / d * 3.4, dz / d * 3.4); e.stun = .55; Sound.thud(e, true); } if (n) shake = Math.max(shake, .2);
+  const p = player, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), side = p.vx * -fz + p.vz * fx, ahead = p.vx * fx + p.vz * fz;
+  if (stats.time - p.lastSwing > 1.6) combo = 0; p.lastSwing = stats.time; let kind = COMBO[combo % COMBO.length]; const lead = side < -1.8 ? 'left' : side > 1.8 ? 'right' : ahead < -1.5 ? 'up' : null; if (lead && View.kind !== lead) kind = lead; else combo++;
+  if (kind === View.kind) kind = COMBO[combo++ % COMBO.length];
+  p.cool = .56; View.kind = kind; View.swing = 0; const s = SWINGS[kind]; after(.05, () => Sound.swing());
+  after(.18, () => {
+    if (state !== 'play') return; let n = 0, killed = false; const rx = -fz, rz = fx;                 // 오른쪽 방향
+    for (const e of zombies.filter(e => !e.dead).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))) {
+      const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 1; if (d > 2.05 || (dx * fx + dz * fz) / d < (s.targets > 2 ? .5 : .66) || n >= s.targets) continue; n++;
+      const head = p.pitch > -.35 && n === 1 && Math.random() < (kind === 'down' ? .75 : .5), dead = e.hp <= (head ? s.power * 1.4 : s.power), boost = dead ? 1.7 : 1, kx = (rx * s.push[0] + fx * s.push[1]) * boost, kz = (rz * s.push[0] + fz * s.push[1]) * boost;
+      damage(e, head ? s.power * 1.4 : s.power, head, kx, kz); e.stun = Math.max(e.stun, kind === 'up' ? .85 : .6); e.twist = clamp(-s.push[0] * .3, -1, 1) || rnd(-.3, .3); e.jerk = kind === 'down' ? -.7 : 1.5; Sound.crack(e, dead); killed ||= dead;
+      const y = head ? 1.6 * e.scale : 1.25; puff(e.x - dx / d * .2, y, e.z - dz / d * .2, dead ? 34 : 20, 1.3, '#5a0f0b', .6, kx * .7, kind === 'up' ? 2.6 : kind === 'down' ? -.6 : .8, kz * .7);
+      if (n === 1) { View.star.position.set(e.x - dx / d * .3, y, e.z - dz / d * .3); View.star.userData.t = 0; View.star.material.rotation = rnd(6.28); View.star.visible = true; }
+    }
+    if (n) { hitStop = killed ? .11 : .07; View.hit = 1; View.punch.y = s.twist[0] * .05; View.punch.x = s.twist[1] * .045; View.punch.z = s.twist[0] * .05; shake = Math.max(shake, killed ? .42 : .3); try { navigator.vibrate?.(killed ? 55 : 30); } catch {} }
+    else { eye.copy(camera.position); camera.getWorldDirection(fwd); const w = rayWall(eye, fwd, 1.5); if (w < 1.5) { puff(eye.x + fwd.x * w * .95, eye.y + fwd.y * w * .95, eye.z + fwd.z * w * .95, 8, 1.2, '#a59a88', .35); Sound.thud(null, true); View.punch.y = s.twist[0] * .02; shake = Math.max(shake, .15); } }
   });
 }
 function shove() { const p = player; if (p.shoveCd > 0 || !p.weapon) return; p.shoveCd = 1.3; View.shove = 0; Sound.swing(); const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw); for (const e of zombies) { if (e.dead) continue; const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 1; if (d > 1.9 || (dx * fx + dz * fz) / d < .3) continue; e.kx += dx / d * 7.5; e.kz += dz / d * 7.5; e.stun = .95; e.atk = 0; e.jerk = 1; Sound.thud(e, false); } }
@@ -165,7 +180,7 @@ function update(dt) {
   // 좀비
   let near = 0; p.front = 9;
   for (const e of zombies) {
-    e.flash = Math.max(0, e.flash - dt * 6); e.jerk = damp(e.jerk, 0, 7, dt); e.kx = damp(e.kx, 0, 6, dt); e.kz = damp(e.kz, 0, 6, dt);
+    e.flash = Math.max(0, e.flash - dt * 6); e.jerk = damp(e.jerk, 0, 7, dt); e.twist = damp(e.twist, 0, 5, dt); e.kx = damp(e.kx, 0, 6, dt); e.kz = damp(e.kz, 0, 6, dt);
     if (e.dead) { e.dead += dt; if (e.dead < .6) { e.x += e.kx * dt; e.z += e.kz * dt; pushOut(e, .3); } continue; }
     const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1; if ((e.groan -= dt) <= 0) { e.groan = rnd(3, 8); if (d < 24) Sound.groan(e, false); }
     if ((e.think -= dt) <= 0) { e.think = .2; eye.set(e.x, 1.5, e.z); fwd.set(dx / d, 0, dz / d); e.sees = d < 32 && rayWall(eye, fwd, d) >= d - .01; e.open = Nav.clear(e.x, e.z, p.x, p.z); if (e.state === 'idle') { const front = Math.cos(Math.atan2(dx, dz) - e.yaw) > .3; if (e.sees && (d < 3 || (d < 9 && front))) wake(e); } }
@@ -208,10 +223,10 @@ function draw(dt) {
     World.night = damp(World.night, .3, 2, dt); World.nightTo = .3; camera.position.set(2 + Math.sin(time * .08) * 1.5, 1.7, -36.6); camera.rotation.set(.045 + Math.sin(time * .3) * .006, -1.72 + Math.sin(time * .11) * .05, 0); View.g.visible = false; updateLight(time, dt, camera.position);
   } else {
     View.g.visible = state !== 'clear' && state !== 'dead'; shake = Math.max(0, shake - dt * 1.3); const q = shake * shake * .5; if (state === 'dead') { p.y = damp(p.y, .3, 4, dt); }
-    camera.position.set(p.x + rnd(-q, q) * .3, p.y - Math.abs(Math.cos(p.bob)) * .035 * Math.min(1, p.speed / 3), p.z); camera.rotation.set(p.pitch + p.recoil + rnd(-q, q) * .2, p.yaw + rnd(-q, q) * .2, state === 'dead' ? damp(camera.rotation.z, .9, 4, dt) : Math.sin(p.bob) * .003 * Math.min(1, p.speed / 3)); if (state !== 'paused') updateLight(time, dt, p);
+    camera.position.set(p.x + rnd(-q, q) * .3, p.y - Math.abs(Math.cos(p.bob)) * .035 * Math.min(1, p.speed / 3), p.z); camera.rotation.set(p.pitch + p.recoil + View.punch.x + rnd(-q, q) * .2, p.yaw + View.punch.y + rnd(-q, q) * .2, state === 'dead' ? damp(camera.rotation.z, .9, 4, dt) : View.punch.z + Math.sin(p.bob) * .003 * Math.min(1, p.speed / 3)); if (state !== 'paused') updateLight(time, dt, p);
   }
   Object.assign(Sound.ear, { x: camera.position.x, z: camera.position.z, yaw: camera.rotation.y }); Light.muzzle.intensity = damp(Light.muzzle.intensity, 0, 26, dt);
-  if (state === 'dead') for (const e of zombies) if (!e.dead) e.gait += dt * 2; if (state !== 'paused') { drawDust(dt); drawView(dt, p); drawMansik(time, dt, p); } drawZombies(); if ((draw.tv = (draw.tv ?? 0) + dt) > .066 && p.z < -46) { draw.tv = 0; drawTV(time, tvOn); }
+  if (state === 'dead') for (const e of zombies) if (!e.dead) e.gait += dt * 2; if (state !== 'paused') { const vdt = hitStop > 0 ? dt * .06 : dt; drawDust(vdt); drawView(vdt, p); drawMansik(time, dt, p); } drawZombies(); if ((draw.tv = (draw.tv ?? 0) + dt) > .066 && p.z < -46) { draw.tv = 0; drawTV(time, tvOn); }
   // 화면 표시
   fade = damp(fade, fadeTo, fadeTo ? 3 : 1.4, dt); $('fade').style.opacity = state === 'title' || state === 'clear' || state === 'help' ? 0 : fade; hurt = Math.max(0, hurt - dt * 1.6); $('hurt').style.opacity = live || state === 'paused' ? Math.max(hurt * .8, p.hp < 35 ? .4 + Math.sin(time * 5) * .12 : 0) : state === 'dead' ? .8 : 0;
   if (hitDir && (hitDir.t -= dt * .9) > 0) { $('hit-dir').style.opacity = hitDir.t; $('hit-dir').style.transform = `rotate(${p.yaw - hitDir.a + Math.PI}rad)`; } else $('hit-dir').style.opacity = 0;
@@ -219,8 +234,10 @@ function draw(dt) {
   if (state !== 'play') return; txt('hp-text', `${Math.ceil(p.hp)}`); $('hp-fill').style.transform = `scaleX(${p.hp / 100})`; $('hp-fill').classList.toggle('low', p.hp < 35); txt('gun-name', p.weapon === 'pistol' ? '권총' : p.weapon === 'bat' ? '야구방망이' : ''); txt('ammo-text', p.weapon === 'pistol' ? (p.reload > 0 ? '장전 중' : `${p.mag} / ${p.ammo}`) : '');
   // 지금 쓸 수 있는 버튼만 보인다
   $('t-shove').hidden = !p.weapon; $('t-reload').hidden = p.weapon !== 'pistol'; $('t-swap').hidden = !(p.has.bat && p.has.pistol);
-  const f = talkHold ? null : focus; if (cache.focus !== f?.text) { cache.focus = f?.text; $('prompt').textContent = ''; if (f) { if (!isTouch) { const k = document.createElement('kbd'); k.textContent = 'E '; $('prompt').append(k); } $('prompt').append(f.text); } $('t-use').classList.toggle('on', !!f); }
-  let on = false; if (goal?.x != null && !talkHold) { const d = Math.hypot(goal.x - p.x, goal.z - p.z); v3.set(goal.x, goal.y + .35, goal.z).project(camera); let x = v3.x, y = v3.y; if (v3.z > 1) { x = x > 0 ? -1 : 1; y = -.2; } on = d > 1.6; $('marker').style.transform = `translate(${(clamp(x, -.93, .93) + 1) / 2 * innerWidth}px, ${(1 - clamp(y, -.75, .72)) / 2 * innerHeight}px)`; txt('marker-text', `${goal.label} ${Math.round(d)}m`); } $('marker').style.display = on ? 'block' : 'none';
+  const f = talkHold ? null : focus; if (cache.focus !== f?.text) { cache.focus = f?.text; $('prompt').textContent = ''; if (f) { if (!isTouch) { const k = document.createElement('kbd'); k.textContent = 'E '; $('prompt').append(k); } $('prompt').append(f.text); } }
+  if (f) { // 버튼을 그 물건 옆에 띄운다. 조이스틱과 버튼 자리는 피한다
+    v3.set(f.x, f.y, f.z).project(camera); const tall = innerHeight > innerWidth, x = v3.z > 1 ? 0 : v3.x, y = v3.z > 1 ? -.3 : v3.y; $('prompt').style.transform = `translate(${((clamp(x, tall ? -.72 : -.5, tall ? .72 : .5) + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - clamp(y, tall ? -.3 : -.35, .4)) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`; }
+  let on = false; if (goal?.x != null && !talkHold) { const d = Math.hypot(goal.x - p.x, goal.z - p.z); v3.set(goal.x, goal.y + .35, goal.z).project(camera); let x = v3.x, y = v3.y; if (v3.z > 1) { x = x > 0 ? -1 : 1; y = -.2; } on = d > 1.6 && !f; $('marker').style.transform = `translate(${(clamp(x, -.93, .93) + 1) / 2 * innerWidth}px, ${(1 - clamp(y, -.75, .72)) / 2 * innerHeight}px)`; txt('marker-text', `${goal.label} ${Math.round(d)}m`); } $('marker').style.display = on ? 'block' : 'none';
 }
 
 // ----- 시작 -----
@@ -228,7 +245,7 @@ buildLight(); buildRoom(); buildOutside(); buildStore(); buildMansik(); buildVie
 const clock = new THREE.Clock(), STEP = 1 / 60; let acc = 0, slow = 0, frames = 0;
 for (const [x, z] of [[13, -41], [18, -37], [9, -39.5]]) addZombie(x, z, { idle: true, yaw: -1.4 });
 renderer.setAnimationLoop(() => {
-  const raw = clock.getDelta(), dt = Math.min(raw, .1); if (state === 'play') { acc += dt; while (acc >= STEP && state === 'play') { update(STEP); acc -= STEP; } } else acc = 0; draw(dt); composer.render();
+  const raw = clock.getDelta(), dt = Math.min(raw, .1); if (state === 'play') { if (hitStop > 0) hitStop -= raw; else acc += dt; while (acc >= STEP && state === 'play') { update(STEP); acc -= STEP; } } else acc = 0; draw(dt); composer.render();
   // 느린 기기에서는 해상도와 손전등 그림자를 줄인다
   if (state === 'play' && ++frames > 60 && raw < .3) { slow = lerp(slow, raw, .02); if (slow > .026 && maxRatio > .75) { maxRatio = Math.max(.75, maxRatio - .25); slow = .016; frames = 0; if (Light.torch.castShadow) Light.torch.castShadow = false; resized(); } }
 });
