@@ -1,7 +1,7 @@
 'use strict';
 // 1장의 무대: 원룸 → 복도 → 골목 → 큰길 → 편의점. 단위는 미터, 북쪽이 -z.
 const solids = [];                                         // {x0,x1,z0,z1,h}
-const World = { doors: {}, items: {}, blink: [], night: 0 };
+const World = { doors: {}, items: {}, blink: [], bags: [], cars: [], night: 0 };
 
 function paint(w, h, fn, meters = 0) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h);
@@ -62,8 +62,8 @@ function door(id, x, z, w, vertical, color) {
 }
 function setDoor(id, open, now) { const d = World.doors[id]; d.open = open; d.solid.on = !open; if (now) d.turn = open ? 1 : 0; else Sound.door(d); Nav.build(); }
 
-function car(x, z, ry, color, police) {
-  const g = new THREE.Group(); scene.add(g); g.position.set(x, 0, z); g.rotation.y = ry;
+function car(x, z, ry, color, police, cover) {
+  const g = new THREE.Group(); scene.add(g); World.cars.push(g); g.userData.cover = cover; g.position.set(x, 0, z); g.rotation.y = ry;
   const s = new THREE.Shape(); s.moveTo(-2.15, .32); s.lineTo(2.2, .32); s.lineTo(2.25, .78); s.lineTo(1.15, .95); s.lineTo(.5, 1.45); s.lineTo(-1.15, 1.45); s.lineTo(-1.75, 1); s.lineTo(-2.2, .92);
   const geo = new THREE.ExtrudeGeometry(s, { depth: 1.66, bevelEnabled: true, bevelSize: .07, bevelThickness: .07, bevelSegments: 2 }); geo.translate(0, 0, -.83);
   add(geo, plain(color, { metalness: .35, roughness: .4 }), 0, 0, 0, { parent: g });
@@ -92,7 +92,7 @@ function wire(x0, y0, z0, x1, y1, z1, sag = .7) {
   add(new THREE.TubeGeometry(c, 14, .018, 4), M.rubber, 0, 0, 0, { cast: false });
 }
 const bagGeo = new THREE.SphereGeometry(.34, 9, 7); { const p = bagGeo.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + Math.sin(a * 5 + p.getY(i) * 9) * .07; p.setXYZ(i, p.getX(i) * k, p.getY(i) * .85 + (p.getY(i) > .28 ? .08 : 0), p.getZ(i) * k); } bagGeo.computeVertexNormals(); }
-function trash(x, z, n) { for (let i = 0; i < n; i++) add(bagGeo, plain(['#22252a', '#c9c4b0', '#3d5a48'][i % 3], { roughness: .4 }), x + (i % 2) * .5 - .2, .27 + (i > 3 ? .4 : 0), z + Math.floor(i / 2) * .5, { ry: i * 2 }); solid(x - .5, x + .6, z - .3, z + Math.ceil(n / 2) * .5, .6); }
+function trash(x, z, n) { for (let i = 0; i < n; i++) World.bags.push(add(bagGeo, plain(['#22252a', '#c9c4b0', '#3d5a48'][i % 3], { roughness: .4 }), x + (i % 2) * .5 - .2, .27 + (i > 3 ? .4 : 0), z + Math.floor(i / 2) * .5, { ry: i * 2 })); solid(x - .5, x + .6, z - .3, z + Math.ceil(n / 2) * .5, .6); }
 function acUnit(x, y, z, ry) { const g = new THREE.Group(); scene.add(g); g.position.set(x, y, z); g.rotation.y = ry; add(box(.8, .58, .3), M.white, 0, 0, 0, { parent: g }); add(new THREE.CircleGeometry(.22, 16), M.dark, -.1, 0, .16, { parent: g, cast: false }); }
 
 function buildRoom() {
@@ -142,7 +142,7 @@ function buildOutside() {
   for (let i = 0; i < 9; i++) block(11.2, 16.8, -43.6 + i * 1.3, -42.95 + i * 1.3, 0, .012, paintM, false, false);
   // 양쪽 끝을 막은 버스
   bus(-23, -37, 1.45, '#3c6e4a'); bus(-24.5, -44, .3, '#35589a'); solid(-30, -21, -48, -30, 3); bus(38, -36, 1.7, '#35589a'); bus(39, -44, -.3, '#a03c30'); solid(36, 46, -48, -30, 3);
-  car(3.5, -34.4, .25, '#77797d'); car(-9, -41, -.3, '#8b2f2a'); car(26, -39.5, 2.75, '#dcdcd8', true); car(20.5, -33.2, .1, '#2f3f52'); car(-15.5, -34, 1.3, '#a08a5a');
+  car(3.5, -34.4, .25, '#77797d', false, true); car(-9, -41, -.3, '#8b2f2a'); car(26, -39.5, 2.75, '#dcdcd8', true); car(20.5, -33.2, .1, '#2f3f52'); car(-15.5, -34, 1.3, '#a08a5a', false, true);
   pole(12.9, -8); pole(12.9, -26); pole(16, -17); pole(6, -31.2); pole(31, -31.2); pole(-8, -45);
   for (let i = -1; i <= 1; i++) { wire(12.9 + i * .7, 8.2, -8, 16 + i * .7, 8.2, -17); wire(16 + i * .7, 8.2, -17, 12.9 + i * .7, 8.2, -26); wire(12.9 + i * .7, 8.2, -26, 6 + i * .5, 8.2, -31.2); wire(6, 8.2, -31.2 + i * .4, 31, 8.2, -31.2 + i * .4, 1.4); wire(6, 8.2 + i * .15, -31.2, -8, 8.2 + i * .15, -45, 1); }
   trash(15.6, 1.6, 6); trash(12.9, -13.5, 4); trash(15.7, -23.4, 6); trash(8, -31.4, 4);
@@ -233,8 +233,8 @@ function buildLight() {
 const mixC = (out, a, b, k) => out.set(a).lerp(mixC.t.set(b), k); mixC.t = new THREE.Color();
 function updateLight(t, dt, p) {
   const n = World.night = damp(World.night, World.nightTo ?? 0, .5, dt), l = Light;
-  mixC(l.sun.color, '#ffab66', '#7f9ad8', n); l.sun.intensity = lerp(3.2, .7, n); mixC(l.hemi.color, '#c6b3b8', '#5a6da0', n); mixC(l.hemi.groundColor, '#574238', '#1a1c28', n); l.hemi.intensity = lerp(1.15, 1.0, n);
-  mixC(l.sky.material.color, '#ffffff', '#1b2440', n); mixC(scene.fog.color, '#b07a5a', '#0d1220', n); scene.fog.density = lerp(.012, .024, n); renderer.toneMappingExposure = lerp(1, 1.25, n);
+  mixC(l.sun.color, '#ffab66', '#7f9ad8', n); l.sun.intensity = lerp(3.2, .7, n); mixC(l.hemi.color, '#c6b3b8', '#5a6da0', n); mixC(l.hemi.groundColor, '#574238', '#1a1c28', n); l.hemi.intensity = lerp(1.7, 1.5, n);
+  mixC(l.sky.material.color, '#ffffff', '#1b2440', n); mixC(scene.fog.color, '#b07a5a', '#0d1220', n); scene.fog.density = lerp(.012, .024, n); scene.environmentIntensity = lerp(.7, .3, n) * (p.z > -2.4 && p.x < 12.2 ? .35 : 1); renderer.toneMappingExposure = lerp(1, 1.25, n);
   l.sun.position.set(p.x, 0, p.z).add(l.sunVec); l.sun.target.position.set(p.x, 0, p.z); l.sky.position.set(p.x, 0, p.z);
   const inside = p.z > -2.4 && p.x < 12.2, store = p.z < -46; l.torch.intensity = damp(l.torch.intensity, (inside ? 8 : store ? 4 : lerp(6, 34, n)) * clamp((p.front ?? 9) / 5, .16, 1), 9, dt);
   const f = Math.sin(t * 31) * Math.sin(t * 7.3) > .55 ? .15 : 1; l.hall.intensity = 6 * f; l.hallM.color.set('#ffe2b0').multiplyScalar(1.8 * f);

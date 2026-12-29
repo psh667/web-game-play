@@ -4,4 +4,4 @@
 
 https://psh667.github.io/web-game-play/
 
-three.js 0.180 (MIT) 사용
+three.js 0.180 (MIT), Poly Haven 자료(CC0) 사용
