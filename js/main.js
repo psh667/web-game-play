@@ -53,7 +53,7 @@ const setGoal = (text, x, z, y = 1.2, label = '') => { goal = { text, x, y, z, l
 // ----- 진행 단계를 처음 상태로 맞춘다 -----
 function begin(cp) {
   step = checkpoint = cp; saved.set('cp', cp); const i = STEPS.indexOf(cp); zombies = []; timers = []; clearGore(); talkQ = []; talkNow = null; talkHold = false; talkDone = null; $('talk').classList.remove('show'); taken = {}; shut = 0; spawned = 0; spawnT = 0; tvOn = false; hurt = 0; hitDir = null; stuck = false; ammoCd = 0; dropT = -1;
-  Object.assign(player, { hp: 100, pitch: 0, vx: 0, vz: 0, cool: 0, reload: 0, shoveCd: 0, mag: 12, ammo: 48, sinceHit: 9, recoil: 0, y: 1.62, has: { bat: i >= 1, pistol: i >= 4 }, weapon: i >= 4 ? 'pistol' : i >= 1 ? 'bat' : null });
+  Object.assign(player, { hp: 100, pitch: 0, vx: 0, vz: 0, cool: 0, reload: 0, shoveCd: 0, mag: 12, ammo: 48, sinceHit: 9, recoil: 0, y: 1.62, has: { bat: i >= 1, pistol: i >= 4 }, weapon: i >= 4 ? 'pistol' : i >= 1 ? 'bat' : null, lamp: true });
   World.shutterSolid.on = false; setShutter(0); World.doors.room.open = World.doors.exit.open = false; setDoor('room', i >= 1, true); setDoor('exit', i >= 2, true); $('shutter').style.display = 'none';
   Object.assign(Mansik, { x: 18.3, z: -53, pose: 'hide', talk: 0 });
   for (const [k, m] of Object.entries(World.items)) m.visible = true; World.items.bat.visible = i < 1; World.items.pistol.visible = i < 4; if (i >= 4) taken.med1 = !(World.items.med1.visible = false);
@@ -185,7 +185,7 @@ function update(dt) {
   p.recoil = damp(p.recoil, 0, 9, dt); spread = damp(spread, p.speed > 1 ? .35 : 0, 6, dt); p.cool -= dt; p.shoveCd -= dt; p.sinceHit += dt; if (p.sinceHit > 6 && p.hp < 45) p.hp = Math.min(45, p.hp + 4 * dt);
   if (p.reload > 0 && (p.reload -= dt) <= 0) { const n = Math.min(12 - p.mag, p.ammo); p.mag += n; p.ammo -= n; p.reload = 0; }
   // 행동
-  findThing(); if (took('KeyE') && focus) { focus.act(); if (talkHold) return; } if (took('KeyR')) reload(); if (took('KeyF')) shove();
+  findThing(); if (took('KeyE') && focus) { focus.act(); if (talkHold) return; } if (took('KeyR')) reload(); if (took('KeyF')) shove(); if (took('KeyT')) { p.lamp = !p.lamp; Sound.click(p.lamp ? 2400 : 1500); }
   let want = null; if (took('Digit1')) want = 'bat'; if (took('Digit2')) want = 'pistol'; if (took('KeyX')) want = p.weapon === 'bat' ? 'pistol' : 'bat'; if (want && p.has[want] && want !== p.weapon) { p.weapon = want; p.reload = 0; View.raise = 0; Sound.click(700); }
   Input.tapFire = Math.max(0, Input.tapFire - dt);           // 톡 누른 발사는 잠깐 기다렸다가 쏠 수 있을 때 나간다
   if ((Input.fire || Input.tapFire > 0 || held.has('Space')) && p.cool <= 0 && View.shove >= 1) { Input.tapFire = 0; if (p.weapon === 'pistol') shoot(); else if (p.weapon === 'bat') swing(); }
@@ -250,7 +250,7 @@ function draw(dt) {
   hitMark = Math.max(0, hitMark - dt * 5); $('hitmark').style.opacity = hitMark; $('cross').style.setProperty('--s', `${(spread * 13).toFixed(1)}px`); $('cross').style.display = talkHold || !p.weapon ? 'none' : 'block';
   if (state !== 'play') return; txt('hp-text', `${Math.ceil(p.hp)}`); $('hp-fill').style.transform = `scaleX(${p.hp / 100})`; $('hp-fill').classList.toggle('low', p.hp < 35); txt('gun-name', p.weapon === 'pistol' ? '권총' : p.weapon === 'bat' ? '야구방망이' : ''); txt('ammo-text', p.weapon === 'pistol' ? (p.reload > 0 ? '장전 중' : `${p.mag} / ${p.ammo}`) : '');
   // 지금 쓸 수 있는 버튼만 보인다
-  $('t-shove').hidden = !p.weapon; $('t-reload').hidden = p.weapon !== 'pistol'; $('t-swap').hidden = !(p.has.bat && p.has.pistol); $('t-swap').classList.toggle('to-bat', p.weapon === 'pistol');   // 바꿔 들 무기를 그림으로 보여 준다
+  $('t-shove').hidden = !p.weapon; $('t-reload').hidden = p.weapon !== 'pistol'; $('t-swap').hidden = !(p.has.bat && p.has.pistol); $('t-lamp').classList.toggle('on', p.lamp); $('t-swap').classList.toggle('to-bat', p.weapon === 'pistol');   // 바꿔 들 무기를 그림으로 보여 준다
   const f = talkHold ? null : focus; if (cache.focus !== f?.text) { cache.focus = f?.text; $('prompt').textContent = ''; if (f) { if (!isTouch) { const k = document.createElement('kbd'); k.textContent = 'E '; $('prompt').append(k); } $('prompt').append(f.text); } }
   if (f) { // 버튼을 그 물건 옆에 띄운다. 조이스틱과 버튼 자리는 피한다
     v3.set(f.x, f.y, f.z).project(camera); const tall = innerHeight > innerWidth, x = v3.z > 1 ? 0 : v3.x, y = v3.z > 1 ? -.3 : v3.y; $('prompt').style.transform = `translate(${((clamp(x, tall ? -.72 : -.5, tall ? .72 : .5) + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - clamp(y, tall ? -.3 : -.35, .4)) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`; }

@@ -73,6 +73,8 @@ body.touch #touch { display: block; }
 #t-swap:not(.to-bat) .bat, #t-swap.to-bat .gun { display: none !important; }
 #t-shove { right: var(--edge); bottom: var(--low); }
 #t-reload { right: calc(var(--edge) + var(--b) * 1.15); bottom: var(--low); }
+#t-lamp { right: calc(var(--edge) + var(--b) * 3.45); bottom: var(--low); }
+#t-lamp.on { border-color: var(--amber); } #t-lamp.on svg { stroke: var(--amber); } #t-lamp:not(.on) .ray { display: none; }
 #t-swap { right: calc(var(--edge) + var(--b) * 2.3); bottom: var(--low); }
 
 .screen { position: fixed; inset: 0; z-index: 5; display: none; align-items: center; padding: 20px max(7vw, 24px); overflow: auto; background: linear-gradient(90deg, #07080be0, #07080b55 75%); }
@@ -106,6 +108,7 @@ body.touch.play #prompt { pointer-events: auto; touch-action: none; padding: 12p
 body.touch nav button { min-height: 48px; }
 @media (orientation: portrait) {
   :root { --edge: calc(14px + env(safe-area-inset-right)); --low: calc(12px + env(safe-area-inset-bottom)); }
+  #t-lamp { right: var(--edge); bottom: calc(var(--low) + var(--b) * 1.15); }   /* 좁은 화면에서는 조이스틱과 겹치지 않게 한 칸 위로 */
   body.touch #goal { max-width: 52vw; }
   body.touch #shutter { left: calc(16px + env(safe-area-inset-left)); transform: none; width: 44vw; text-align: left; top: calc(12px + env(safe-area-inset-top)); }
   body.touch #shutter #shutter-text { font-size: 14px; }

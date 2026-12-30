@@ -235,7 +235,7 @@ function updateLight(t, dt, p) {
   mixC(l.sky.material.color, '#ffffff', '#1b2440', n); mixC(scene.fog.color, '#b07a5a', '#0d1220', n); scene.fog.density = lerp(.0045, .0095, n); scene.environmentIntensity = lerp(.7, .3, n) * (p.z > -2.4 && p.x < 12.2 ? .35 : 1); renderer.toneMappingExposure = lerp(1, 1.25, n);
   if (World.sky && p.z < -28 && p.z > -52 && (World.sky.at += dt) > .16) { World.sky.at = 0; drawSkyRoad(t); }
   l.sun.position.set(p.x, 0, p.z).add(l.sunVec); l.sun.target.position.set(p.x, 0, p.z); l.sky.position.set(p.x, 0, p.z);
-  const inside = p.z > -2.4 && p.x < 12.2, store = p.z < -46; l.torch.intensity = damp(l.torch.intensity, (inside ? 8 : store ? 4 : lerp(6, 34, n)) * clamp((p.front ?? 9) / 5, .16, 1), 9, dt);
+  const inside = p.z > -2.4 && p.x < 12.2, store = p.z < -46; l.torch.intensity = damp(l.torch.intensity, (p.lamp === false ? 0 : 1) * (inside ? 8 : store ? 4 : lerp(6, 34, n)) * clamp((p.front ?? 9) / 5, .16, 1), 9, dt);
   const f = Math.sin(t * 31) * Math.sin(t * 7.3) > .55 ? .15 : 1; l.hall.intensity = 6 * f; l.hallM.color.set('#ffe2b0').multiplyScalar(1.8 * f);
   const q = Math.sin(t * 23) * Math.sin(t * 1.7) > .8 ? .4 : 1; l.store[0].intensity = 15 * q; l.store[1].intensity = 16; World.tubes[0].color.setRGB(1.6 * q, 1.7 * q, 1.8 * q);
   for (const b of World.blink) b.m.color.copy(b.base).multiplyScalar(Math.sin(t * b.rate + b.phase) > 0 ? 1 : .08);

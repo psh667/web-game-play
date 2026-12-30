@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="브라우저에서 바로 하는 1인칭 좀비 게임. PC와 휴대폰에서 할 수 있습니다.">
-<link rel="icon" href="icon.svg?v=b49df8d180">
-<link rel="stylesheet" href="style.css?v=b49df8d180">
+<link rel="icon" href="icon.svg?v=bdb1185f24">
+<link rel="stylesheet" href="style.css?v=bdb1185f24">
 </head>
 <body>
 <div id="vignette"></div><div id="hurt"></div><div id="hit-dir"><i></i></div><div id="fade"></div>
@@ -30,6 +30,7 @@
 <div id="touch">
   <div id="stick"><i></i></div>
   <button id="t-reload" data-tap="KeyR" aria-label="장전"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 20h12v19H18z"/><path d="M18 27h12M18 33h12M21 20v-4l3-4 3 4v4"/><path d="M9 33a18 18 0 1 1 30 0"/><path d="M33.500 32l5.500 1.500 2-5.500"/></svg></button>
+  <button id="t-lamp" data-tap="KeyT" aria-label="손전등 꺼내기, 넣기"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 20h14l-3 7v14h-8V27z"/><path d="M17 20v-4h14v4M24 31v4"/><path class="ray" d="M24 10V5M15 11l-3-4M33 11l3-4"/></svg></button>
   <button id="t-shove" data-tap="KeyF" aria-label="밀기"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 27V13a2.600 2.600 0 0 1 5.200 0v9V9.500a2.600 2.600 0 0 1 5.200 0V22V11.500a2.600 2.600 0 0 1 5.200 0V24v-7a2.600 2.600 0 0 1 5.200 0v13c0 7-4.500 11-10.500 11-5 0-8-2.500-10.500-7l-5-8.500c-1.500-3 2-5 4-2.500z"/><path d="M6 12v9M10.500 8v7"/></svg></button>
   <button id="t-swap" data-tap="KeyX" aria-label="무기 바꾸기"><svg class="gun" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 14h37v8H27l-1.500 5H19l-3 12H7l3.500-17H5z"/><path d="M34 14v-2.500M11 18h9M22 22v5"/></svg><svg class="bat" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 40l3 .5L38 15.500c3-3 3-6 1-8s-5-2-8 1L8.500 36z"/><path d="M6.500 36l5.500 5.500M14 30l4.500 4.500"/></svg></button>
 </div>
@@ -69,6 +70,7 @@
     <tr><td>E</td><td>조사, 대화 넘기기</td></tr>
     <tr><td>F</td><td>밀쳐내기</td></tr>
     <tr><td>R</td><td>재장전</td></tr>
+    <tr><td>T</td><td>손전등 꺼내기, 넣기</td></tr>
     <tr><td>1 · 2 / 휠</td><td>무기 바꾸기</td></tr>
     <tr><td>Esc</td><td>일시정지</td></tr>
   </table>
@@ -77,7 +79,7 @@
     <tr><td>오른쪽 화면 끌기</td><td>시점</td></tr>
     <tr><td>오른쪽 화면 톡 누르기</td><td>발사, 공격</td></tr>
     <tr><td>물건 옆 버튼</td><td>가까이 가면 나타남. 눌러서 줍기, 열기, 보기</td></tr>
-    <tr><td>오른쪽 아래 그림</td><td>손바닥 밀치기, 탄창 장전, 권총·방망이 바꿔 들기</td></tr>
+    <tr><td>오른쪽 아래 그림</td><td>손바닥 밀치기, 탄창 장전, 권총·방망이 바꿔 들기, 손전등 꺼내기·넣기</td></tr>
     <tr><td>화면 누르기</td><td>대화 넘기기</td></tr>
   </table>
   <p>머리를 맞히면 훨씬 빨리 쓰러집니다. 총소리는 좀비를 부릅니다.</p>
@@ -85,13 +87,13 @@
   <nav><button data-code="Escape">닫기</button></nav>
 </div></div>
 
-<script src="three.min.js?v=b49df8d180"></script>
-<script src="js/core.js?v=b49df8d180"></script>
-<script src="js/world.js?v=b49df8d180"></script>
-<script src="js/daejeon.js?v=b49df8d180"></script>
-<script src="js/actors.js?v=b49df8d180"></script>
-<script src="js/gore.js?v=b49df8d180"></script>
-<script src="js/main.js?v=b49df8d180"></script>
-<script src="js/assets.js?v=b49df8d180"></script>
+<script src="three.min.js?v=bdb1185f24"></script>
+<script src="js/core.js?v=bdb1185f24"></script>
+<script src="js/world.js?v=bdb1185f24"></script>
+<script src="js/daejeon.js?v=bdb1185f24"></script>
+<script src="js/actors.js?v=bdb1185f24"></script>
+<script src="js/gore.js?v=bdb1185f24"></script>
+<script src="js/main.js?v=bdb1185f24"></script>
+<script src="js/assets.js?v=bdb1185f24"></script>
 </body>
 </html>
