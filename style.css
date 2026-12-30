@@ -115,3 +115,4 @@ body.touch nav button { min-height: 48px; }
 @media (orientation: landscape) {
   body.touch #talk:not(.hold) { left: max(164px + env(safe-area-inset-left), 50% - 260px); transform: none; width: min(520px, 100vw - 190px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
 }
+.screen .credit { font-size: 13px; color: var(--dim); } .credit a { color: inherit; }

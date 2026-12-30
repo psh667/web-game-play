@@ -101,7 +101,7 @@ function finish() { fadeTo = 1; after(1.4, () => { checkpoint = 'room'; saved.se
 const fwd = new THREE.Vector3(), eye = new THREE.Vector3();
 function noiseAt(x, z, r) { for (const e of zombies) if (e.state === 'idle' && Math.hypot(e.x - x, e.z - z) < r) wake(e); }
 function wake(e) { if (e.state !== 'idle') return; e.state = 'chase'; e.jerk = 1; Sound.groan(e, true); if (e.id === 'landlord' && !e.said) { e.said = 1; say([['태현', '집주인 아저씨? 월세는 다음 주에… 아저씨?!']]); } }
-function headOf(e, o) { const lean = .13 * e.scale; o.set(e.x + Math.sin(e.yaw) * lean, 1.6 * e.scale - (e.state === 'idle' ? .06 : 0), e.z + Math.cos(e.yaw) * lean); return o; }
+function headOf(e, o) { if (zedHead(e, o)) return o; const lean = .13 * e.scale; o.set(e.x + Math.sin(e.yaw) * lean, 1.6 * e.scale - (e.state === 'idle' ? .06 : 0), e.z + Math.cos(e.yaw) * lean); return o; }
 const hp3 = new THREE.Vector3();
 function aimHit(o, d, max) {                                 // 가장 먼저 맞는 좀비와 부위
   let best = null;
@@ -226,7 +226,7 @@ function draw(dt) {
     camera.position.set(p.x + rnd(-q, q) * .3, p.y - Math.abs(Math.cos(p.bob)) * .035 * Math.min(1, p.speed / 3), p.z); camera.rotation.set(p.pitch + p.recoil + View.punch.x + rnd(-q, q) * .2, p.yaw + View.punch.y + rnd(-q, q) * .2, state === 'dead' ? damp(camera.rotation.z, .9, 4, dt) : View.punch.z + Math.sin(p.bob) * .003 * Math.min(1, p.speed / 3)); if (state !== 'paused') updateLight(time, dt, p);
   }
   Object.assign(Sound.ear, { x: camera.position.x, z: camera.position.z, yaw: camera.rotation.y }); Light.muzzle.intensity = damp(Light.muzzle.intensity, 0, 26, dt);
-  if (state === 'dead') for (const e of zombies) if (!e.dead) e.gait += dt * 2; if (state !== 'paused') { const vdt = hitStop > 0 ? dt * .06 : dt; drawDust(vdt); drawView(vdt, p); drawMansik(time, dt, p); } drawZombies(); if ((draw.tv = (draw.tv ?? 0) + dt) > .066 && p.z < -46) { draw.tv = 0; drawTV(time, tvOn); }
+  if (state === 'dead') for (const e of zombies) if (!e.dead) e.gait += dt * 2; if (state !== 'paused') { const vdt = hitStop > 0 ? dt * .06 : dt; drawDust(vdt); drawView(vdt, p); drawMansik(time, dt, p); } drawZombies(state === 'paused' ? 0 : hitStop > 0 ? dt * .06 : dt); if ((draw.tv = (draw.tv ?? 0) + dt) > .066 && p.z < -46) { draw.tv = 0; drawTV(time, tvOn); }
   // 화면 표시
   fade = damp(fade, fadeTo, fadeTo ? 3 : 1.4, dt); $('fade').style.opacity = state === 'title' || state === 'clear' || state === 'help' ? 0 : fade; hurt = Math.max(0, hurt - dt * 1.6); $('hurt').style.opacity = live || state === 'paused' ? Math.max(hurt * .8, p.hp < 35 ? .4 + Math.sin(time * 5) * .12 : 0) : state === 'dead' ? .8 : 0;
   if (hitDir && (hitDir.t -= dt * .9) > 0) { $('hit-dir').style.opacity = hitDir.t; $('hit-dir').style.transform = `rotate(${p.yaw - hitDir.a + Math.PI}rad)`; } else $('hit-dir').style.opacity = 0;
@@ -241,7 +241,8 @@ function draw(dt) {
 }
 
 // ----- 시작 -----
-buildLight(); buildRoom(); buildOutside(); buildStore(); buildMansik(); buildView(); Nav.build(); setShutter(0); drawTV(0, false); resized(); show('title');
+buildLight(); buildRoom(); buildOutside(); buildStore(); buildMansik(); buildView(); Nav.build(); setShutter(0); drawTV(0, false);
+bake(scene, new Set([camera, Mansik.g, Light.sky, View.star, World.shutter, ...World.bags, ...World.cars.filter(c => c.userData.cover), ...Object.values(World.items), ...Object.values(World.doors).map(d => d.g)])); resized(); show('title');
 const clock = new THREE.Clock(), STEP = 1 / 60; let acc = 0, slow = 0, frames = 0;
 for (const [x, z] of [[13, -41], [18, -37], [9, -39.5]]) addZombie(x, z, { idle: true, yaw: -1.4 });
 renderer.setAnimationLoop(() => {

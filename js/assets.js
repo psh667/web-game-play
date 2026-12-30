@@ -38,14 +38,16 @@ const Assets = { sky: false, props: {} };
       for (const n of [...g.scene.children]) { Assets.props[n.name.replace('prop_', '')] = n; n.traverse(o => { o.castShadow = o.receiveShadow = true; }); }
       placeProps(Assets.props);
     }),
+    new THREE.GLTFLoader().loadAsync('assets/zombie.glb').then(setZed),
   ];
   Assets.ready = Promise.allSettled(jobs).then(r => { for (const x of r) if (x.status === 'rejected') console.warn('자료를 불러오지 못했습니다', x.reason?.message ?? x.reason); });
 }
 function placeProps(P) {
-  const put = (name, x, y, z, ry = 0, s = 1) => { const o = P[name].clone(); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); scene.add(o); return o; };
+  const root = new THREE.Group(); scene.add(root); const put = (name, x, y, z, ry = 0, s = 1) => { const o = P[name].clone(); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); root.add(o); return o; };
   for (const b of World.bags) { b.visible = false; put('trashbag', b.position.x, b.position.y - .27, b.position.z, b.rotation.y * 1.7, rnd(.95, 1.25)); }
   for (const c of World.cars) if (c.userData.cover) { c.visible = false; put('covered_car', c.position.x, 0, c.position.z, c.rotation.y + Math.PI / 2); }
   for (const [x, z, r] of [[12.75, -11.2, .4], [16.05, -8.4, 2], [5, -31, 1], [21.4, -46.9, 0]]) put('metal_trash_can', x, .03, z, r);
   for (const [x, z, r] of [[12.55, -21.5, Math.PI / 2], [3.3, -47.1, 0], [27, -30.6, Math.PI]]) put('utility_box_01', x, .05, z, r);
   for (const [x, y, z, r] of [[15.95, .2, -3.2, .3], [15.8, .2, -3.9, 1.2], [15.9, .56, -3.5, .7], [9.2, .23, -31, 2]]) put('cardboard_box_01', x, y, z, r, 1.1);
+  bake(root);
 }

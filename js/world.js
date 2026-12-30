@@ -289,3 +289,27 @@ function rayWall(o, d, max) {
   if (d.y < 0) best = Math.min(best, -o.y / d.y);
   return best;
 }
+
+// 움직이지 않는 물건을 재질과 구역(30m)별로 한 덩어리로 합쳐 그리기 횟수를 줄인다
+function bake(root, keep = new Set()) {
+  root.updateMatrixWorld(true); const own = new Set(Object.values(M)), groups = new Map(), gone = [], c = new THREE.Vector3();
+  const walk = o => {
+    if (keep.has(o) || !o.visible || o.isCamera) return; for (const k of [...o.children]) walk(k);
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry.attributes.uv) return;
+    const m = o.material, same = m.isMeshStandardMaterial && !m.map && !own.has(m) && !m.transparent, key = [same ? [m.color.getHexString(), m.roughness, m.metalness, m.side] : m.uuid, o.castShadow, o.receiveShadow]; o.geometry.computeBoundingSphere(); c.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld);
+    key.push(o.geometry.boundingSphere.radius > 20 ? 'far' : [Math.floor(c.x / 30), Math.floor(c.z / 30)]); const k = key.join('|'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(o);
+  };
+  walk(root);
+  for (const list of groups.values()) {
+    if (list.length < 2) continue; let nv = 0, ni = 0; for (const o of list) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = new Uint32Array(ni), n3 = new THREE.Matrix3(); let v = 0, i = 0;
+    for (const o of list) {
+      const { position: p, normal: n, uv } = o.geometry.attributes, ix = o.geometry.index, flip = o.matrixWorld.determinant() < 0; n3.getNormalMatrix(o.matrixWorld);
+      for (let k = 0; k < p.count; k++) { c.fromBufferAttribute(p, k).applyMatrix4(o.matrixWorld).toArray(P, (v + k) * 3); c.fromBufferAttribute(n, k).applyMatrix3(n3).normalize().toArray(N, (v + k) * 3); U[(v + k) * 2] = uv.getX(k); U[(v + k) * 2 + 1] = uv.getY(k); }
+      const cnt = ix ? ix.count : p.count; for (let k = 0; k < cnt; k++) { const q = flip ? k - k % 3 + 2 - k % 3 : k; I[i + k] = v + (ix ? ix.getX(q) : q); } v += p.count; i += cnt; gone.push(o);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(new THREE.BufferAttribute(I, 1));
+    const m = new THREE.Mesh(g, list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; m.matrixAutoUpdate = false; scene.add(m);
+  }
+  for (const o of gone) o.removeFromParent();
+}

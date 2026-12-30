@@ -50,8 +50,8 @@ const J = Array.from({ length: 6 }, () => new THREE.Matrix4()), T = new THREE.Ma
 function joint(out, parent, x, y, z, rx = 0, ry = 0, rz = 0, s = one) { T.compose(va.set(x, y, z), qu.setFromEuler(eu.set(rx, ry, rz)), s); return parent ? out.multiplyMatrices(parent, T) : out.copy(T); }
 const put = (n, m, c) => { const i = zi[n]; i.setMatrixAt(i.count, m); i.setColorAt(i.count++, c); };
 const cs = new THREE.Color(), ct = new THREE.Color(), cp = new THREE.Color(), ce = new THREE.Color(), HIT = new THREE.Color(1.6, .7, .6), sc = new THREE.Vector3();
-function drawZombies() {
-  for (const m of Object.values(zi)) m.count = 0;
+function drawZombies(dt = 0) {
+  for (const m of Object.values(zi)) m.count = 0; if (Zed.src) return drawZeds(dt);
   const [root, body, a, b, c, d] = J;
   for (const e of zombies) {
     const f = e.dead ? Math.min(1, e.dead * 2.3) : 0, drop = f * f, walk = e.dead || e.stun > 0 ? .2 : e.state === 'idle' ? .12 : 1, s = Math.sin(e.gait), k = Math.cos(e.gait), sink = Math.max(0, e.dead - 7) * .12;
@@ -71,6 +71,59 @@ function drawZombies() {
   }
   for (const m of Object.values(zi)) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
 }
+
+// ----- 실사 좀비: assets/zombie.glb 를 불러오면 위의 조립 좀비 대신 쓴다 -----
+const Zed = { src: null, clips: {}, all: [], tick: 0, walk: .9, run: 3.4 };
+const zq = new THREE.Quaternion(), zr = new THREE.Quaternion(), zv = new THREE.Vector3(), zf = new THREE.Vector3();
+function setZed(gltf) {
+  const src = gltf.scene, b = new THREE.Box3().setFromObject(src); src.scale.multiplyScalar(1.76 / (b.max.y - b.min.y)); for (const c of gltf.animations) Zed.clips[c.name] = c; Zed.src = src;
+}
+// 부위 색(빨강 윗옷, 초록 바지)에 옷감 색을 입히고, 얼굴·가슴·손에 피를 묻힌다
+function zedMaterial(base) {
+  const m = base.clone(), u = m.userData.u = { uShirt: { value: new THREE.Color() }, uPants: { value: new THREE.Color() }, uSkin: { value: new THREE.Color() }, uWear: { value: 1 }, uSeed: { value: 0 }, uHit: { value: 0 } }; m.vertexColors = false; m.metalness = 0;
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 color; varying vec3 vPart; varying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = color; vBind = position * ' + Zed.unit.toFixed(6) + ';');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vPart; varying vec3 vBind; uniform vec3 uShirt, uPants, uSkin; uniform float uWear, uSeed, uHit;
+float zh(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float zn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(zh(i), zh(i + vec3(1,0,0)), f.x), mix(zh(i + vec3(0,1,0)), zh(i + vec3(1,1,0)), f.x), f.y), mix(mix(zh(i + vec3(0,0,1)), zh(i + vec3(1,0,1)), f.x), mix(zh(i + vec3(0,1,1)), zh(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+float zl = dot(diffuseColor.rgb, vec3(.35, .5, .15)), n1 = zn(vBind * 7. + uSeed), n2 = zn(vBind * 26. + uSeed * 3.);
+float cloth = uWear * smoothstep(.45, .55, vPart.r) * step(.27, n1 * .75 + n2 * .25), dirt = .55 + .6 * n1;
+vec3 zc = diffuseColor.rgb * uSkin; zc = mix(zc, uShirt * (.6 + zl * 3.) * dirt, cloth); zc = mix(zc, uPants * (.55 + zl * 3.) * dirt, smoothstep(.45, .55, vPart.g));
+float gore = smoothstep(.66, .8, n1 * .6 + n2 * .4 + .2 * smoothstep(.34, 0., distance(vBind, vec3(0., 1.45, .1)))); zc = mix(zc, vec3(.075, .009, .006) * (.6 + n2), gore * .85);
+diffuseColor.rgb = mix(zc, vec3(1.2, .45, .35), uHit * .45);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(max(roughnessFactor, .62), .95, cloth); roughnessFactor = mix(roughnessFactor, .28, gore * .8);');
+  };
+  m.customProgramCacheKey = () => 'zed'; return m;
+}
+function newZed() {
+  const g = THREE.cloneSkinned(Zed.src), z = { g, e: null, act: null, bones: {}, mix: new THREE.AnimationMixer(g), acts: {}, wait: 0 }; const hold = new THREE.Group(); hold.add(g); z.g = hold; scene.add(hold);
+  g.traverse(o => { if (o.isSkinnedMesh) { Zed.unit ??= 1.76 / (o.geometry.boundingBox ?? (o.geometry.computeBoundingBox(), o.geometry.boundingBox)).getSize(zv).toArray().reduce((a, b) => Math.max(a, b)); z.mesh = o; o.material = zedMaterial(o.material); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; } const k = /Spine2|Ribcage|HumanHead_|Neck/.exec(o.name)?.[0]; if (k) z.bones[k] ??= o; });
+  for (const [k, c] of Object.entries(Zed.clips)) { const a = z.acts[k] = z.mix.clipAction(c); if (/Falling|Attack/.test(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } } Zed.all.push(z); return z;
+}
+function wearZed(z, e) {
+  z.e = e; e.z3 = z; e.shape ??= { wear: Math.random() < .78 ? 1 : 0, seed: rnd(40), walk: Math.random() < .5 ? 'Walk_InPlace' : 'Walk1_InPlace', wide: rnd(.93, 1.1) }; const u = z.mesh.material.userData.u; u.uShirt.value.copy(e.shirt); u.uPants.value.copy(e.pants).multiplyScalar(1.5); u.uSkin.value.setRGB(2.1, 2.1, 1.95).lerp(zc3.copy(e.skin).multiplyScalar(5), .5); u.uWear.value = e.shape.wear || e.id ? 1 : 0; u.uSeed.value = e.shape.seed;
+  z.mix.stopAllAction(); z.act = null; z.g.scale.set(e.scale * e.shape.wide, e.scale, e.scale * e.shape.wide); z.g.visible = true;
+}
+const zc3 = new THREE.Color();
+function playZed(z, name, fade, speed, restart) { const a = z.acts[name]; if (z.act !== a || restart) { a.reset(); a.enabled = true; a.setEffectiveWeight(1); if (z.act && z.act !== a) { a.crossFadeFrom(z.act, fade, false); } else if (!z.act && !restart) a.time = rnd(a.getClip().duration); a.play(); z.act = a; } a.timeScale = speed; }
+function bend(bone, axis, k) { bone.parent.getWorldQuaternion(zq); zr.setFromAxisAngle(zv.copy(axis).applyQuaternion(zq.invert()), k); bone.quaternion.premultiply(zr); }   // 세계 축으로 뼈를 꺾는다
+function drawZeds(dt) {
+  Zed.tick++; for (const z of Zed.all) if (z.e && !zombies.includes(z.e)) { z.e.z3 = null; z.e = null; z.g.visible = false; }
+  camera.getWorldDirection(zf); let i = 0;
+  for (const e of zombies) {
+    i++; if (!e.z3) wearZed(Zed.all.find(z => !z.e) ?? newZed(), e); const z = e.z3, dx = e.x - camera.position.x, dz = e.z - camera.position.z, d = Math.hypot(dx, dz), sink = Math.max(0, e.dead - 7) * .12;
+    e.v = lerp(e.v ?? 0, dt > 0 ? Math.min(4, Math.hypot(e.x - (e.px ?? e.x), e.z - (e.pz ?? e.z)) / dt) : e.v ?? 0, .15); if (dt > 0) { e.px = e.x; e.pz = e.z; }
+    z.g.position.set(e.x, -sink, e.z); z.g.rotation.y = e.yaw; z.mesh.castShadow = d < (isTouch ? 14 : 30); z.mesh.material.userData.u.uHit.value = e.flash;
+    if (e.dead) playZed(z, e.fall > 0 ? 'FallingBack' : 'FallingForward', .08, 1.35); else if (e.atk > 0) { playZed(z, 'Attack', .1, 1.75, e.atk > (e.at0 ?? 0)); } else if (e.state === 'idle' || e.stun > 0 || e.v < .15) playZed(z, 'Idle', .22, 1); else if (e.v > Zed.walk * 2.1) playZed(z, 'Run_InPlace', .25, clamp(e.v / Zed.run, .6, 1.5)); else playZed(z, e.shape.walk, .25, clamp(e.v / Zed.walk, .5, 2)); e.at0 = e.atk;
+    // 뒤에 있거나 먼 좀비는 뼈대 계산을 덜 한다
+    z.wait += dt; const skip = d > 26 ? 3 : d > 13 ? 2 : 1, behind = d > 4 && (dx * zf.x + dz * zf.z) / d < -.2; if ((Zed.tick + i) % (behind ? 6 : skip)) continue; z.mix.update(z.wait); z.wait = 0;
+    if (!e.dead && (Math.abs(e.jerk) > .03 || Math.abs(e.twist) > .03)) { z.g.updateMatrixWorld(true); const b = z.bones.Spine2 ?? z.bones.Ribcage, sx = Math.cos(e.yaw), sz = -Math.sin(e.yaw), ax = bend.a ??= new THREE.Vector3(); if (b) { bend(b, ax.set(sx, 0, sz), -e.jerk * .45); bend(b, ax.set(0, 1, 0), e.twist * .8); } const h = z.bones.Neck; if (h) { b?.updateMatrixWorld(true); bend(h, ax.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)), -e.twist * .5); bend(h, ax.set(sx, 0, sz), -e.jerk * .4); } }
+  }
+}
+function zedHead(e, o) { const b = e.z3?.bones['HumanHead_']; if (!b) return false; o.setFromMatrixPosition(b.matrixWorld); o.x += Math.sin(e.yaw) * .05; o.z += Math.cos(e.yaw) * .05; o.y += .06; return true; }
 
 // 만식: 겁 많은 편의점 사장
 const Mansik = { g: null, x: 17.9, z: -53.4, yaw: -Math.PI / 2, talk: 0, pose: 'hide' };
