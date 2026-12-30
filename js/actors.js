@@ -1,5 +1,5 @@
 'use strict';
-// 좀비, 만식, 태현의 손과 무기, 입자
+// 좀비, 만식, 정우의 손과 무기, 입자
 const MAXZ = 26;
 function mergeBoxes(list) {                                 // [w,h,d,x,y,z,rx] 여러 개를 한 덩어리로
   const pos = [], nor = []; const m = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion();

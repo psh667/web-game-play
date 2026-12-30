@@ -45,7 +45,7 @@ function nextLine(first) {
 }
 let talkNow = null, talkShown = 0;
 function runTalk(dt) {
-  if (!talkNow) return; talkT += dt; const n = Math.min(talkNow[1].length, Math.floor(talkT * 38)); if (n !== talkShown) { talkShown = n; $('talk-text').textContent = talkNow[1].slice(0, n); if (n % 3 === 0 && n < talkNow[1].length) Sound.tone(talkNow[0] === '만식' ? 150 : talkNow[0] === '태현' ? 210 : 180, .04, 'triangle', 140, .03); } if (n >= talkNow[1].length) Mansik.talk = 0;
+  if (!talkNow) return; talkT += dt; const n = Math.min(talkNow[1].length, Math.floor(talkT * 38)); if (n !== talkShown) { talkShown = n; $('talk-text').textContent = talkNow[1].slice(0, n); if (n % 3 === 0 && n < talkNow[1].length) Sound.tone(talkNow[0] === '만식' ? 150 : talkNow[0] === '정우' ? 210 : 180, .04, 'triangle', 140, .03); } if (n >= talkNow[1].length) Mansik.talk = 0;
   if (!talkHold && talkT > 1.5 + talkNow[1].length * .085) nextLine();
 }
 const setGoal = (text, x, z, y = 1.2, label = '') => { goal = { text, x, y, z, label }; $('goal-text').textContent = text; };
@@ -62,7 +62,7 @@ function begin(cp) {
     addZombie(7.4, -1.1, { idle: true, yaw: Math.PI / 2, id: 'landlord', shirt: '#c4beb0', bald: true, fast: .8 });
     addZombie(14.6, -9.5, { idle: true, yaw: 2.6 }); addZombie(13.4, -18.5, { idle: true, yaw: .4 }); addZombie(15.6, -21, { idle: true, yaw: 5 });
     streetCrowd(); setGoal('정신 차리기', null);
-    after(1.2, () => say([['', '오후 6시 10분. 재난문자가 서른일곱 개 와 있다.'], ['태현', '으아… 또 하루 다 잤네. 근데 무슨 재난문자가 이렇게 많이….'], ['태현', '“외출 금지. 문을 잠그고… 물린 사람을 피하세요”? 이게 뭔 소리야.'], ['태현', '밖에서 이상한 소리도 나고. 일단 방망이라도 들자.']], { hold: true, done: () => setGoal('책상 옆 야구방망이 챙기기', 2.72, 3.35, .6, '방망이') }));
+    after(1.2, () => say([['', '오후 6시 10분. 재난문자가 서른일곱 개 와 있다.'], ['정우', '으아… 또 하루 다 잤네. 근데 무슨 재난문자가 이렇게 많이….'], ['정우', '“외출 금지. 문을 잠그고… 물린 사람을 피하세요”? 이게 뭔 소리야.'], ['정우', '밖에서 이상한 소리도 나고. 일단 방망이라도 들자.']], { hold: true, done: () => setGoal('책상 옆 야구방망이 챙기기', 2.72, 3.35, .6, '방망이') }));
   } else if (cp === 'armed') { Object.assign(player, { x: 22.4, z: -38.4, yaw: .9 }); World.night = World.nightTo = .45; streetCrowd(true); fade = 1; fadeTo = 0; armedGoal(); }
   else if (cp === 'defend') { Object.assign(player, { x: 14, z: -49.5, yaw: Math.PI, ammo: 60 }); World.night = World.nightTo = .85; fade = 1; fadeTo = 0; startDefend(); }
   show('play');
@@ -77,18 +77,18 @@ function startDefend() {
 
 // ----- 조사할 수 있는 것 -----
 const things = [
-  { id: 'phone', x: -1.25, y: .1, z: 4.2, text: '보기', ok: () => step === 'room' && !taken.phone && !talkHold && goal?.x, act() { taken.phone = 1; say([['', '문자: “닥터제약 신약 시험 참가비 30만 원이 입금되었습니다.”'], ['태현', '지난달 그 알바비네. 약 한 알 먹고 삼십만 원이면 꿀이지.']]); } },
-  { id: 'bat', x: 2.72, y: .6, z: 3.35, text: '들기', ok: () => step === 'room' && !player.has.bat && goal?.x, act() { player.has.bat = true; player.weapon = 'bat'; World.items.bat.visible = false; Sound.pickup(); setGoal('방에서 나가기', 1.5, 0, 1.2, '문'); say([['태현', '중학교 때 산 건데 이걸 이렇게 쓰네.']]); } },
+  { id: 'phone', x: -1.25, y: .1, z: 4.2, text: '보기', ok: () => step === 'room' && !taken.phone && !talkHold && goal?.x, act() { taken.phone = 1; say([['', '문자: “닥터제약 신약 시험 참가비 30만 원이 입금되었습니다.”'], ['정우', '지난달 그 알바비네. 약 한 알 먹고 삼십만 원이면 꿀이지.']]); } },
+  { id: 'bat', x: 2.72, y: .6, z: 3.35, text: '들기', ok: () => step === 'room' && !player.has.bat && goal?.x, act() { player.has.bat = true; player.weapon = 'bat'; World.items.bat.visible = false; Sound.pickup(); setGoal('방에서 나가기', 1.5, 0, 1.2, '문'); say([['정우', '중학교 때 산 건데 이걸 이렇게 쓰네.']]); } },
   { id: 'doorRoom', x: 1.5, y: 1.1, z: .05, text: '열기', ok: () => step === 'room' && player.has.bat, act() { setDoor('room', true); step = 'hall'; setGoal('건물 밖으로 나가기', 12.1, -1.1, 1.2, '출구'); World.nightTo = .1; } },
-  { id: 'note', x: 1.5, y: 1.5, z: -.05, r: 1.5, text: '읽기', ok: () => step === 'hall' && !taken.note && player.z < 0, act() { taken.note = 1; say([['태현', '“월세 밀린 거 3개월째”… 이 난리에도 이건 그대로네.']]); } },
-  { id: 'doorExit', x: 12.1, y: 1.1, z: -1.1, text: '열기', ok: () => step === 'hall', act() { setDoor('exit', true); step = 'alley'; setGoal('골목을 지나 큰길로 가기', 14.3, -31, 1.4, '큰길'); World.nightTo = .25; after(1.2, () => say([['주민', '총각! 거기 있지 말고 뛰어! 큰길 건너 편의점에 사람 있어!'], ['태현', '저건… 사람이 아니잖아.']])); } },
-  { id: 'pistol', x: 23.3, y: .15, z: -38.6, r: 2.6, text: '줍기', ok: () => !player.has.pistol && (step === 'street' || step === 'alley'), act() { player.has.pistol = true; player.weapon = 'pistol'; View.raise = 0; World.items.pistol.visible = false; Sound.pickup(); Sound.click(); step = 'armed'; checkpoint = 'armed'; saved.set('cp', 'armed'); World.nightTo = .5; armedGoal(); toast('권총을 얻었습니다'); armedWave(); say([['태현', '군대에서 쏴 본 게 다인데… 머리를 노리자.'], ['만식', '그렇지! 이제 이리로 와! 얼른!']]); } },
+  { id: 'note', x: 1.5, y: 1.5, z: -.05, r: 1.5, text: '읽기', ok: () => step === 'hall' && !taken.note && player.z < 0, act() { taken.note = 1; say([['정우', '“월세 밀린 거 3개월째”… 이 난리에도 이건 그대로네.']]); } },
+  { id: 'doorExit', x: 12.1, y: 1.1, z: -1.1, text: '열기', ok: () => step === 'hall', act() { setDoor('exit', true); step = 'alley'; setGoal('골목을 지나 큰길로 가기', 14.3, -31, 1.4, '큰길'); World.nightTo = .25; after(1.2, () => say([['주민', '총각! 거기 있지 말고 뛰어! 큰길 건너 편의점에 사람 있어!'], ['정우', '저건… 사람이 아니잖아.']])); } },
+  { id: 'pistol', x: 23.3, y: .15, z: -38.6, r: 2.6, text: '줍기', ok: () => !player.has.pistol && (step === 'street' || step === 'alley'), act() { player.has.pistol = true; player.weapon = 'pistol'; View.raise = 0; World.items.pistol.visible = false; Sound.pickup(); Sound.click(); step = 'armed'; checkpoint = 'armed'; saved.set('cp', 'armed'); World.nightTo = .5; armedGoal(); toast('권총을 얻었습니다'); armedWave(); say([['정우', '군대에서 쏴 본 게 다인데… 머리를 노리자.'], ['만식', '그렇지! 이제 이리로 와! 얼른!']]); } },
   { id: 'mansik', x: 17.6, y: 1.4, z: -53, r: 3, text: '대화', ok: () => step === 'store', act() {
     if (zombies.some(e => !e.dead && Math.hypot(e.x - player.x, e.z - player.z) < 11 && e.state === 'chase')) return say([['만식', '뒤, 뒤! 쟤네부터 어떻게 좀 해 봐!']]);
-    say([['만식', '태현이 맞지? 살아 있었네! 너 외상값 사만 칠천 원 있는 거 알지?'], ['태현', '사장님, 지금 그게 중요해요?'], ['만식', '중요하지! 아무튼 셔터가 고장 나서 손으로 돌려야 돼. 그동안 네가 입구 좀 막아.'], ['태현', '저 혼자요?'], ['만식', '외상값 까 줄게.'], ['태현', '…해 보죠.']], { hold: true, look: Mansik, done: () => { checkpoint = 'defend'; saved.set('cp', 'defend'); World.nightTo = .9; startDefend(); } }); } },
+    say([['만식', '정우 맞지? 살아 있었네! 너 외상값 사만 칠천 원 있는 거 알지?'], ['정우', '사장님, 지금 그게 중요해요?'], ['만식', '중요하지! 아무튼 셔터가 고장 나서 손으로 돌려야 돼. 그동안 네가 입구 좀 막아.'], ['정우', '저 혼자요?'], ['만식', '외상값 까 줄게.'], ['정우', '…해 보죠.']], { hold: true, look: Mansik, done: () => { checkpoint = 'defend'; saved.set('cp', 'defend'); World.nightTo = .9; startDefend(); } }); } },
   { id: 'ammo', x: 16.6, y: 1.3, z: -51.3, r: 2.4, text: '챙기기', ok: () => player.has.pistol && ammoCd <= 0 && player.ammo < 72, act() { player.ammo = Math.min(96, player.ammo + 48); ammoCd = 14; Sound.pickup(); toast('탄약 +48'); } },
   ...['med1', 'med2', 'med3', 'med4'].map((id, i) => { const [x, z] = [[14.8, -6.5], [9.2, -49], [17.7, -57], [22.6, -45.6]][i]; return { id, x, y: .3, z, r: 2.3, text: '치료', ok: () => !taken[id] && player.hp < 100, act() { taken[id] = 1; World.items[id].visible = false; player.hp = Math.min(100, player.hp + 50); Sound.pickup(); toast('체력 +50'); } }; }),
-  { id: 'tv', x: 14.9, y: 2, z: -57.5, r: 4.5, text: '보기', ok: () => step === 'tv' && tvOn, act() { step = 'end'; say([['미스터 닥터', '시민 여러분, 안심하십시오. 저 미스터 닥터가 치료제를 완성했습니다.'], ['미스터 닥터', '살고 싶은 분은 닥터타워로 오십시오. 한 분도 빠짐없이… 환영합니다.'], ['만식', '들었지? 치료제래! 저 양반 옛날에 시장에서 만병통치약 팔던 사람 같긴 한데….'], ['태현', '그래도 다른 방법이 없잖아요. 가요, 닥터타워로.'], ['무전기', '(치직) …그 방송… 믿지 마라….'], ['태현', '…방금 뭐였지?']], { hold: true, look: { x: 14.9, z: -57.9, y: 2.2 }, done: finish }); } },
+  { id: 'tv', x: 14.9, y: 2, z: -57.5, r: 4.5, text: '보기', ok: () => step === 'tv' && tvOn, act() { step = 'end'; say([['미스터 닥터', '시민 여러분, 안심하십시오. 저 미스터 닥터가 치료제를 완성했습니다.'], ['미스터 닥터', '살고 싶은 분은 닥터타워로 오십시오. 한 분도 빠짐없이… 환영합니다.'], ['만식', '들었지? 치료제래! 저 양반 옛날에 시장에서 만병통치약 팔던 사람 같긴 한데….'], ['정우', '그래도 다른 방법이 없잖아요. 가요, 닥터타워로.'], ['무전기', '(치직) …그 방송… 믿지 마라….'], ['정우', '…방금 뭐였지?']], { hold: true, look: { x: 14.9, z: -57.9, y: 2.2 }, done: finish }); } },
 ];
 let focus = null;
 function findThing() {
@@ -100,7 +100,7 @@ function finish() { fadeTo = 1; after(1.4, () => { checkpoint = 'room'; saved.se
 // ----- 전투 -----
 const fwd = new THREE.Vector3(), eye = new THREE.Vector3();
 function noiseAt(x, z, r) { for (const e of zombies) if (e.state === 'idle' && Math.hypot(e.x - x, e.z - z) < r) wake(e); }
-function wake(e) { if (e.state !== 'idle') return; e.state = 'chase'; e.jerk = 1; Sound.groan(e, true); if (e.id === 'landlord' && !e.said) { e.said = 1; say([['태현', '집주인 아저씨? 월세는 다음 주에… 아저씨?!']]); } }
+function wake(e) { if (e.state !== 'idle') return; e.state = 'chase'; e.jerk = 1; Sound.groan(e, true); if (e.id === 'landlord' && !e.said) { e.said = 1; say([['정우', '집주인 아저씨? 월세는 다음 주에… 아저씨?!']]); } }
 function headOf(e, o) { if (zedHead(e, o)) return o; const lean = .13 * e.scale; o.set(e.x + Math.sin(e.yaw) * lean, 1.6 * e.scale - (e.state === 'idle' ? .06 : 0), e.z + Math.cos(e.yaw) * lean); return o; }
 const hp3 = new THREE.Vector3();
 function aimHit(o, d, max) {                                 // 가장 먼저 맞는 좀비와 부위
@@ -201,7 +201,7 @@ let heart = 0;
 const GOAL_KILLS = 30;
 function story(dt) {
   const p = player;
-  if (step === 'alley' && p.z < -29.5) { step = 'street'; World.nightTo = .4; setGoal('순찰차 옆 권총 줍기', 23.3, -38.6, .5, '권총'); say([['만식', '어이! 거기 학생! 순찰차 옆에 총 떨어져 있어! 그거 들고 뛰어와!'], ['태현', '학생 아닌데… 아무튼 총!']]); }
+  if (step === 'alley' && p.z < -29.5) { step = 'street'; World.nightTo = .4; setGoal('순찰차 옆 권총 줍기', 23.3, -38.6, .5, '권총'); say([['만식', '어이! 거기 학생! 순찰차 옆에 총 떨어져 있어! 그거 들고 뛰어와!'], ['정우', '학생 아닌데… 아무튼 총!']]); }
   if (step === 'armed' && p.z < LINE - .3 && p.x > 4) { step = 'store'; World.nightTo = .7; setGoal('만식에게 말 걸기', 17.6, -53, 1.7, '만식'); }
   if (step === 'defend') {
     stuck = zombies.some(e => !e.dead && e.x > 8.5 && e.x < 19.5 && e.z < LINE + 1.4); const alive = zombies.reduce((n, e) => n + !e.dead, 0);
