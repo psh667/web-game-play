@@ -122,14 +122,14 @@ diffuseColor.rgb = mix(zc, vec3(1., .3, .22), uHit * .12);`)
   m.customProgramCacheKey = () => 'zed2';
 }
 function newZed(kind) {
-  const g = THREE.cloneSkinned(kind.src), z = { g, kind, e: null, act: null, bones: {}, mix: new THREE.AnimationMixer(g), acts: {}, wait: 0 }; const hold = new THREE.Group(); hold.add(g); z.g = hold; scene.add(hold);
-  g.traverse(o => { if (o.isSkinnedMesh) { z.mesh = o; o.material = zedMaterial(o.material, kind.unit); anatomy(kind, o); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; } const k = /Spine2|Ribcage|HumanHead_|Neck/.exec(o.name)?.[0]; if (k) z.bones[k] ??= o; });
-  for (const [k, c] of Object.entries(kind.clips)) { const a = z.acts[k] = z.mix.clipAction(c); if (/Falling|Attack/.test(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } } Zed.all.push(z); return z;
+  const g = THREE.cloneSkinned(kind.src), z = { g, kind, rig: {}, base: new Map(), off: new THREE.Vector3(), e: null, act: null, bones: {}, mix: new THREE.AnimationMixer(g), acts: {}, wait: 0 }; const hold = new THREE.Group(); hold.add(g); z.g = hold; scene.add(hold);
+  g.traverse(o => { if (o.isSkinnedMesh) { z.mesh = o; o.material = zedMaterial(o.material, kind.unit); anatomy(kind, o); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; } const k = /Spine2|Ribcage|HumanHead_|Neck/.exec(o.name)?.[0]; if (k) z.bones[k] ??= o; if (o.isBone) { const n = /Human(Pelvis|Spine1|[RL](?:Leg)?(?:Thigh|Calf|Foot)|[RL]Arm(?:Collarbone|Upperarm|Forearm|Palm))/.exec(o.name)?.[1].replace('Leg', '').replace('Arm', ''); if (n) z.rig[n] ??= o; } });
+  for (const [k, c] of Object.entries(kind.clips)) { const a = z.acts[k] = z.mix.clipAction(c); if (/Falling|Attack/.test(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } } if (!kind.rest) restPose(z); Zed.all.push(z); return z;
 }
 function wearZed(e) {
   e.kind ??= e.id ? Zed.kinds[0] : pickZed(); const z = Zed.all.find(z => !z.e && z.kind === e.kind) ?? newZed(e.kind);
   z.e = e; e.z3 = z; e.shape ??= { wear: Math.random() < .78 ? 1 : 0, seed: rnd(40), walk: Math.random() < .5 ? 'Walk_InPlace' : 'Walk1_InPlace', wide: rnd(.93, 1.1) }; const u = z.mesh.material.userData.u; u.uShirt.value.copy(e.shirt); u.uPants.value.copy(e.pants).multiplyScalar(1.5); u.uSkin.value.setRGB(2.1, 2.1, 1.95).lerp(zc3.copy(e.skin).multiplyScalar(5), .5); if (e.kind.skin) { u.uSkin.value.setScalar(e.kind.skin * (.85 + e.shape.seed % 1 * .3)); u.uDry.value = .72; } u.uWear.value = e.shape.wear || e.id ? 1 : 0; u.uSeed.value = e.shape.seed; dressWounds(e);
-  z.mix.stopAllAction(); z.act = null; z.g.scale.set(e.scale * e.shape.wide, e.scale, e.scale * e.shape.wide); z.g.visible = true;
+  z.mix.stopAllAction(); z.act = null; z.base.clear(); z.off.set(0, 0, 0); e.gaitW = 0; e.feet = null; z.g.scale.set(e.scale * e.shape.wide, e.scale, e.scale * e.shape.wide); z.g.visible = true;
 }
 const zc3 = new THREE.Color();
 function playZed(z, name, fade, speed, restart) { const a = z.acts[name]; if (z.act !== a || restart) { a.reset(); a.enabled = true; a.setEffectiveWeight(1); if (z.act && z.act !== a) { a.crossFadeFrom(z.act, fade, false); } else if (!z.act && !restart) a.time = rnd(a.getClip().duration); a.play(); z.act = a; } a.timeScale = speed; }
@@ -140,11 +140,46 @@ function drawZeds(dt) {
   for (const e of zombies) {
     i++; if (!e.z3) wearZed(e); const z = e.z3, dx = e.x - camera.position.x, dz = e.z - camera.position.z, d = Math.hypot(dx, dz), sink = Math.max(0, e.dead - 7) * .12;
     e.v = lerp(e.v ?? 0, dt > 0 ? Math.min(4, Math.hypot(e.x - (e.px ?? e.x), e.z - (e.pz ?? e.z)) / dt) : e.v ?? 0, .15); if (dt > 0) { e.px = e.x; e.pz = e.z; }
-    z.g.position.set(e.x, -sink, e.z); z.g.rotation.y = e.yaw; z.mesh.castShadow = d < (isTouch ? 14 : 30); z.mesh.material.userData.u.uHit.value = e.flash;
-    if (e.dead) playZed(z, e.fall > 0 ? 'FallingBack' : 'FallingForward', .08, 1.35); else if (e.atk > 0) { playZed(z, 'Attack', .1, 1.75, e.atk > (e.at0 ?? 0)); } else if (e.state === 'idle' || e.stun > 0 || e.v < .15) playZed(z, 'Idle', .22, 1); else if (e.v > Zed.walk * 2.1) playZed(z, 'Run_InPlace', .25, clamp(e.v / Zed.run, .6, 1.5)); else playZed(z, e.shape.walk, .25, clamp(e.v / Zed.walk, .5, 2)); e.at0 = e.atk;
+    z.g.position.set(e.x, -sink, e.z).add(z.off); z.g.rotation.y = e.yaw; z.mesh.castShadow = d < (isTouch ? 14 : 30); z.mesh.material.userData.u.uHit.value = e.flash;
+    if (e.dead) playZed(z, e.fall > 0 ? 'FallingBack' : 'FallingForward', .08, 1.35); else if (e.atk > 0) { playZed(z, 'Attack', .1, 1.75, e.atk > (e.at0 ?? 0)); } else if (e.state === 'idle' || e.stun > 0 || e.v < .15) playZed(z, 'Idle', .22, 1); else if (e.v > 2.9) playZed(z, 'Run_InPlace', .25, clamp(e.v / Zed.run, .6, 1.5)); else playZed(z, e.shape.walk, .3, clamp(e.v / strideOf(e) * 2, .5, 2.4)); e.at0 = e.atk;
     // 뒤에 있거나 먼 좀비는 뼈대 계산을 덜 한다
-    z.wait += dt; const skip = d > 26 ? 3 : d > 13 ? 2 : 1, behind = d > 4 && (dx * zf.x + dz * zf.z) / d < -.2; if ((Zed.tick + i) % (behind ? 6 : skip)) continue; z.mix.update(z.wait); z.wait = 0;
+    z.wait += dt; const skip = d > 26 ? 3 : d > 13 ? 2 : 1, behind = d > 4 && (dx * zf.x + dz * zf.z) / d < -.2; if ((Zed.tick + i) % (behind ? 6 : skip)) continue; const wdt = z.wait; z.wait = 0;
+    for (const [b, q] of z.base) b.quaternion.copy(q); z.mix.update(wdt); for (const b of [...Object.values(z.rig), ...Object.values(z.bones)]) { const q = z.base.get(b); if (q) q.copy(b.quaternion); else z.base.set(b, b.quaternion.clone()); }   // 덧댄 자세가 쌓이지 않게 동작 원본을 따로 둔다
+    z.g.position.sub(z.off); z.off.set(0, 0, 0); if (d < 34) { shamble(e, z, wdt); z.off.set(z.g.position.x - e.x, z.g.position.y + sink, z.g.position.z - e.z); }
     if (!e.dead && (Math.abs(e.jerk) > .03 || Math.abs(e.twist) > .03)) { z.g.updateMatrixWorld(true); const b = z.bones.Spine2 ?? z.bones.Ribcage, sx = Math.cos(e.yaw), sz = -Math.sin(e.yaw), ax = bend.a ??= new THREE.Vector3(); if (b) { bend(b, ax.set(sx, 0, sz), -e.jerk * .45); bend(b, ax.set(0, 1, 0), e.twist * .8); } const h = z.bones.Neck; if (h) { b?.updateMatrixWorld(true); bend(h, ax.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)), -e.twist * .5); bend(h, ax.set(sx, 0, sz), -e.jerk * .4); } }
+  }
+}
+// ----- 절뚝이는 걸음 -----
+// 디딘 발은 땅에 붙어 있고, 성한 다리로 몸을 밀어낸 뒤 다친 다리를 끌어온다
+const strideOf = e => (.56 + .3 * Math.min(2.4, e.v)) * e.scale;
+const sA = new THREE.Vector3(), sB = new THREE.Vector3(), sC = new THREE.Vector3(), sT = new THREE.Vector3(), sK = new THREE.Vector3(), sX = new THREE.Vector3(), sQ = new THREE.Quaternion(), sR = new THREE.Quaternion(), sF = new THREE.Vector3(), sS = new THREE.Vector3(), sU = new THREE.Vector3(0, 1, 0);
+function restPose(z) {                                       // 서 있는 자세에서 발의 방향·높이와, 늘어뜨린 팔 자세를 재 둔다
+  const R = z.kind.rest = { foot: {}, hang: {} }, pose = n => { z.mix.stopAllAction(); const a = z.acts[n]; a.reset().play(); z.mix.update(.01); z.g.updateMatrixWorld(true); };
+  pose('Walk1_InPlace'); for (const n of ['RUpperarm', 'RForearm', 'RPalm', 'LUpperarm', 'LForearm', 'LPalm']) if (z.rig[n]) R.hang[n] = z.rig[n].quaternion.clone();
+  pose('Idle'); const inv = z.g.getWorldQuaternion(new THREE.Quaternion()).invert(); for (const s of ['R', 'L']) { const f = z.rig[s + 'Foot']; R.foot[s] = { q: inv.clone().multiply(f.getWorldQuaternion(new THREE.Quaternion())), y: f.getWorldPosition(sA).y - z.g.position.y }; const side = z.rig[s + 'Thigh'].getWorldPosition(sA).x - z.g.position.x; R.foot[s].x = Math.sign(side) * Math.max(.09, Math.abs(side)); } z.mix.stopAllAction();
+}
+function aimAt(b, child, to) { child.getWorldPosition(sA).sub(b.getWorldPosition(sB)).normalize(); sC.copy(to).sub(sB).normalize(); sR.setFromUnitVectors(sA, sC); b.parent.getWorldQuaternion(sQ); b.quaternion.premultiply(sQ.clone().invert().multiply(sR).multiply(sQ)); b.updateMatrixWorld(true); }
+function shamble(e, z, dt) {
+  const R = z.rig, rest = z.kind.rest; if (!R.LThigh || !R.RThigh || !R.LFoot || !R.RFoot || e.dead) return; const g = e.shape.gait ??= { bad: Math.random() < .5 ? 'R' : 'L', sev: rnd(.6, 1), arm: Math.random(), hunch: rnd(.1, .34), loll: rnd(-.3, .3), out: rnd(.35, .8) };
+  const on = e.state !== 'idle' && e.stun <= 0 && e.atk <= 0 && e.v > .12 && e.v < 2.9; e.gaitW = damp(e.gaitW ?? 0, on ? 1 : 0, on ? 7 : 9, dt); if (e.gaitW < .02) { e.feet = null; return; }
+  const w = e.gaitW, S = strideOf(e), ph = e.step ?? 0, good = g.bad === 'R' ? 'L' : 'R', side = Math.sign(rest.foot[g.bad].x), a = ph * Math.PI * 2; sF.set(Math.sin(e.yaw), 0, Math.cos(e.yaw)); sS.set(Math.cos(e.yaw), 0, -Math.sin(e.yaw));
+  // 몸: 다친 쪽에 무게가 실리면 푹 꺼지고 그쪽으로 기운다. 상체는 한 박자 늦게 따라온다
+  const load = Math.max(0, Math.cos(a - .55)) * g.sev, late = Math.sin(a - 1.5), trip = e.trip > 0 && e.trip < .7 ? Math.sin(e.trip / .7 * Math.PI) : 0;
+  z.g.position.y -= w * (.045 + load * .075 + trip * .07) * e.scale; z.g.position.addScaledVector(sS, w * side * (load * .07 - .02)); z.g.updateMatrixWorld(true);
+  const turn = (b, ax, k) => { if (b && Math.abs(k) > .002) { bend(b, ax, k * w); b.updateMatrixWorld(true); } };
+  turn(R.Pelvis, sF, -side * load * .17); turn(R.Pelvis, sU, late * .16 * side); turn(R.Spine1, sS, g.hunch * .5 + load * .1 + trip * .35); turn(z.bones.Spine2, sF, -side * (.06 + load * .16)); turn(z.bones.Spine2, sU, -late * .24 * side); turn(z.bones.Ribcage, sS, g.hunch * .5); turn(z.bones.Neck, sS, -g.hunch * .55 + load * .12); turn(z.bones.Neck, sF, g.loll + side * Math.sin(a - 2.1) * .16 * g.sev);
+  // 팔: 양팔 뻗기, 한 팔만 뻗기, 둘 다 늘어뜨리기. 늘어진 팔은 몸이 꺼질 때 덜렁거린다
+  for (const s of ['R', 'L']) { const down = g.arm < .3 ? 0 : g.arm < .75 ? (s === g.bad ? 1 : 0) : 1, U = R[s + 'Upperarm']; if (!U) continue; if (down) { for (const n of ['Upperarm', 'Forearm', 'Palm']) if (R[s + n] && rest.hang[s + n]) R[s + n].quaternion.slerp(rest.hang[s + n], w); U.updateMatrixWorld(true); turn(U, sS, Math.sin(a - 2.2) * .22 * (s === g.bad ? 1.3 : -1)); } else { turn(U, sS, .12 + Math.sin(a - 1.2 + (s === 'R' ? 0 : 1)) * .1 + load * .12); turn(R[s + 'Forearm'], sS, -.12 - Math.sin(a) * .08); } }
+  // 발: 성한 발은 앞으로 내딛고, 다친 발은 뒤에서 바깥으로 돌아간 채 끌려온다
+  e.feet ??= {}; for (const s of [good, g.bad]) {
+    const bad = s === g.bad, F = R[s + 'Foot'], T = R[s + 'Thigh'], C = R[s + 'Calf'], r = rest.foot[s], k0 = bad ? .46 : 0, len = bad ? .42 : .34, f = e.feet[s] ??= { x: F.getWorldPosition(sT).x, z: sT.z, swing: false }, u = ((ph - k0) % 1 + 1) % 1, lat = r.x * (bad ? 1.35 : 1.1) * e.scale;
+    const ahead = bad ? S * (.29 - .16 * g.sev) : S * (.33 + .07 * g.sev);
+    if (u < len) { if (!f.swing) { f.swing = true; f.fx = f.x; f.fz = f.z; } const k = u / len, m = bad ? k ** 1.35 : k * k * (3 - 2 * k), lead = ahead + (len - u) * S; f.x = lerp(f.fx, e.x + sF.x * lead + sS.x * lat, m); f.z = lerp(f.fz, e.z + sF.z * lead + sS.z * lat, m); f.up = Math.sin(k * Math.PI) * (bad ? .018 + .035 * (1 - g.sev) : .11) * e.scale; f.k = k; } else { if (f.swing) f.swing = false; f.up = 0; }
+    if (Math.hypot(f.x - e.x, f.z - e.z) > S * .95 + .12) { const q = (S * .95 + .12) / Math.hypot(f.x - e.x, f.z - e.z); f.x = e.x + (f.x - e.x) * q; f.z = e.z + (f.z - e.z) * q; }   // 밀리거나 크게 돌면 끌려온다
+    const back = clamp(-((f.x - e.x) * sF.x + (f.z - e.z) * sF.z) / (S * .5), 0, 1), heel = bad ? back * .3 + (f.swing ? .22 : 0) : f.swing ? Math.sin(Math.min(1, f.k * 1.5) * Math.PI) * .55 - Math.max(0, f.k - .6) * .5 : back * back * .5;
+    F.getWorldPosition(sT); sT.lerp(sX.set(f.x, r.y * e.scale + f.up + Math.max(0, heel) * .13 * e.scale, f.z), w); const hip = T.getWorldPosition(new THREE.Vector3()), la = C.getWorldPosition(sK).distanceTo(hip), lb = F.getWorldPosition(sX).distanceTo(sK); let D = sT.distanceTo(hip); const max = (la + lb) * .995; if (D > max) { sT.sub(hip).multiplyScalar(max / D).add(hip); D = max; }
+    const ca = clamp((la * la + D * D - lb * lb) / (2 * la * D), -1, 1), n = sT.clone().sub(hip).normalize(), pole = sF.clone().addScaledVector(sS, Math.sign(r.x) * (bad ? g.out * .55 : .08)); pole.addScaledVector(n, -pole.dot(n)).normalize(); const goalF = sT.clone(); sK.copy(hip).addScaledVector(n, la * ca).addScaledVector(pole, la * Math.sqrt(1 - ca * ca)); aimAt(T, C, sK.clone()); aimAt(C, F, goalF);
+    z.g.getWorldQuaternion(sQ); const want = new THREE.Quaternion().setFromAxisAngle(sS, Math.max(-.35, heel)).multiply(new THREE.Quaternion().setFromAxisAngle(sU, Math.sign(r.x) * (bad ? g.out * g.sev : .12))).multiply(sQ).multiply(r.q); C.getWorldQuaternion(sQ).invert(); F.quaternion.slerp(sQ.multiply(want), w); F.updateMatrixWorld(true);
   }
 }
 function zedHead(e, o) { const b = e.z3?.bones['HumanHead_']; if (!b) return false; o.setFromMatrixPosition(b.matrixWorld); o.x += Math.sin(e.yaw) * .05; o.z += Math.cos(e.yaw) * .05; o.y += .06; return true; }

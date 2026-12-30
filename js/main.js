@@ -202,12 +202,14 @@ function update(dt) {
     if (e.state === 'idle') e.gait += dt * .8;
     else if (e.stun <= 0) {
       if (e.open || d < 1.2) { dir.x = dx / d; dir.z = dz / d; } else Nav.dir(e.x, e.z, dir); v = e.speed * (d < 4 ? 1.25 : 1);
+      // 절뚝임: 성한 다리로 밀 때 빨라지고 다친 다리를 끌어올 때 느려진다. 가끔 발이 걸려 휘청한다
+      if (v < 2.6) { v *= (1 + .42 * Math.sin((e.step ?? 0) * 6.283 - .5)) * 1.1; if ((e.trip = (e.trip ?? rnd(2, 8)) - dt) < 0) e.trip = rnd(5, 13); if (e.trip < .7) v *= .45; }
       if (e.atk > 0) { v = .3; e.atk -= dt; if (e.atk <= .16 && !e.struck) { e.struck = true; if (d < 1.35 && e.sees) hitPlayer(e); if (state !== 'play') return; } if (e.atk <= 0) e.cd = .55; } else if (d < 1.12 && e.sees) { v = 0; if (e.cd <= 0) { e.atk = .5; e.struck = false; Sound.groan(e, true); } }
       e.gait += (v * 2.9 + .4) * dt; e.yaw = angleTo(e.yaw, Math.atan2(dir.x, dir.z), 1 - Math.exp(-6 * dt)); if (d < 10) near++; if (d < p.front && (-dx * -Math.sin(p.yaw) + -dz * -Math.cos(p.yaw)) / d > .75) p.front = d;
     }
     let vx = dir.x * v, vz = dir.z * v; if (e.state === 'idle' || e.stun > 0) vx = vz = 0;
     for (const o of zombies) { if (o === e || o.dead) continue; const ox = e.x - o.x, oz = e.z - o.z, q = Math.hypot(ox, oz); if (q < .68 && q > 1e-4) { vx += ox / q * (.68 - q) * 5; vz += oz / q * (.68 - q) * 5; } } if (d < .7) { vx -= dx / d * (.7 - d) * 9; vz -= dz / d * (.7 - d) * 9; }
-    e.x += (vx + e.kx) * dt; e.z += (vz + e.kz) * dt; pushOut(e, .28);
+    const wx = e.x, wz = e.z; e.x += (vx + e.kx) * dt; e.z += (vz + e.kz) * dt; pushOut(e, .28); e.step = ((e.step ?? Math.random()) + Math.min(.05, Math.hypot(e.x - wx, e.z - wz) / ((.56 + .3 * Math.min(2.4, e.v ?? 1)) * e.scale))) % 1;
   }
   zombies = zombies.filter(e => e.dead < 10); heart -= dt; if (heart <= 0) { heart = p.hp < 40 ? .7 : near ? 1.1 : 2.2; Sound.tone(p.hp < 40 ? 58 : 44, .22, 'sine', 32, p.hp < 40 ? .35 : near ? .2 : .08); }
 }
@@ -248,7 +250,7 @@ function draw(dt) {
   hitMark = Math.max(0, hitMark - dt * 5); $('hitmark').style.opacity = hitMark; $('cross').style.setProperty('--s', `${(spread * 13).toFixed(1)}px`); $('cross').style.display = talkHold || !p.weapon ? 'none' : 'block';
   if (state !== 'play') return; txt('hp-text', `${Math.ceil(p.hp)}`); $('hp-fill').style.transform = `scaleX(${p.hp / 100})`; $('hp-fill').classList.toggle('low', p.hp < 35); txt('gun-name', p.weapon === 'pistol' ? '권총' : p.weapon === 'bat' ? '야구방망이' : ''); txt('ammo-text', p.weapon === 'pistol' ? (p.reload > 0 ? '장전 중' : `${p.mag} / ${p.ammo}`) : '');
   // 지금 쓸 수 있는 버튼만 보인다
-  $('t-shove').hidden = !p.weapon; $('t-reload').hidden = p.weapon !== 'pistol'; $('t-swap').hidden = !(p.has.bat && p.has.pistol);
+  $('t-shove').hidden = !p.weapon; $('t-reload').hidden = p.weapon !== 'pistol'; $('t-swap').hidden = !(p.has.bat && p.has.pistol); $('t-swap').classList.toggle('to-bat', p.weapon === 'pistol');   // 바꿔 들 무기를 그림으로 보여 준다
   const f = talkHold ? null : focus; if (cache.focus !== f?.text) { cache.focus = f?.text; $('prompt').textContent = ''; if (f) { if (!isTouch) { const k = document.createElement('kbd'); k.textContent = 'E '; $('prompt').append(k); } $('prompt').append(f.text); } }
   if (f) { // 버튼을 그 물건 옆에 띄운다. 조이스틱과 버튼 자리는 피한다
     v3.set(f.x, f.y, f.z).project(camera); const tall = innerHeight > innerWidth, x = v3.z > 1 ? 0 : v3.x, y = v3.z > 1 ? -.3 : v3.y; $('prompt').style.transform = `translate(${((clamp(x, tall ? -.72 : -.5, tall ? .72 : .5) + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - clamp(y, tall ? -.3 : -.35, .4)) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`; }
