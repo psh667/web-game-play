@@ -184,7 +184,7 @@ function shamble(e, z, dt) {
 }
 function zedHead(e, o) { const b = e.z3?.bones['HumanHead_']; if (!b) return false; o.setFromMatrixPosition(b.matrixWorld); o.x += Math.sin(e.yaw) * .05; o.z += Math.cos(e.yaw) * .05; o.y += .06; return true; }
 
-// 만식: 겁 많은 편의점 사장
+// 만식: 겁 많은 성심당 사장(지어낸 인물)
 const Mansik = { g: null, x: 17.9, z: -53.4, yaw: -Math.PI / 2, talk: 0, pose: 'hide' };
 function buildMansik() {
   const g = Mansik.g = new THREE.Group(); scene.add(g); const skin = '#d9a37e', M2 = c => { const m = vmat(.8); m.color.set(c); return m; }, sk = M2(skin), sh = M2('#c9973f'), ap = plain('#1f7a4a'), pt = M2('#3b3a36');
@@ -203,7 +203,8 @@ function setMansik(gltf) {
   const k = 1.66 / ((at(B.Head).y - at(B.L_Foot).y) * 1.31); o.scale.multiplyScalar(k); g.updateMatrixWorld(true); o.position.y -= at(B.L_Foot).y - .1; g.updateMatrixWorld(true);
   for (const [s, q] of [['R', 1], ['L', -1]]) for (let f = 1; f < 5; f++) for (let j = 0; j < 3; j++) { const b = B[`${s}_Finger${f}${j}`]; if (b) { bend(b, new THREE.Vector3(0, 0, 1), q * (.22 + f * .05)); b.updateMatrixWorld(true); } }
   const specs = new THREE.Group(); for (const q of [-1, 1]) { const r = add(new THREE.TorusGeometry(2.7, .3, 8, 24), M.dark, q * 3.3, 0, 0, { parent: specs, cast: false }); r.scale.y = .8; add(box(.3, .3, 12), M.dark, q * 6.5, .6, -5.8, { parent: specs, cast: false, ry: q * .06 }); } add(box(1.6, .3, .3), M.dark, 0, .5, 0, { parent: specs, cast: false }); B.Head.add(specs); specs.position.set(0, 11.5, 15.3);
-  const tag = sign('점장 오만식', '#fff', '#1f7a4a', .12, .042, 0, 0, 0); g.add(tag); tag.position.set(.09, 1.25, .175); g.updateMatrixWorld(true); B.Spine02.attach(tag);
+  const cap = plain('#f1eee6', { roughness: .85 }), hat = new THREE.Group(); add(cyl(9.6, 9, 24, 9.9), cap, 0, 0, 0, { parent: hat }); for (let i = 0; i < 7; i++) add(new THREE.SphereGeometry(6.4, 12, 8), cap, Math.cos(i / 7 * 6.283) * 6, 7 + (i % 2) * .8, Math.sin(i / 7 * 6.283) * 6, { parent: hat }); add(new THREE.SphereGeometry(8, 14, 8), cap, 0, 9, 0, { parent: hat }); B.Head.add(hat); hat.position.set(0, 24, 1); hat.rotation.x = -.12;
+  const tag = sign('성심당 오만식', '#fff', '#7a3a1a', .12, .042, 0, 0, 0); g.add(tag); tag.position.set(.09, 1.25, .175); g.updateMatrixWorld(true); B.Spine02.attach(tag);
   for (const b of Object.values(B)) R.rest.push([b, b.quaternion.clone()]);
 }
 const ma = new THREE.Vector3(), mb = new THREE.Vector3(), mw = new THREE.Vector3(), mq = new THREE.Quaternion();

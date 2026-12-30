@@ -1,6 +1,7 @@
 'use strict';
 // 1장 "늦잠"의 규칙과 진행
-const LINE = -46.5;                                          // 편의점 입구
+const LINE = -48.1;                                          // 성심당 셔터가 내려오는 줄
+const HOLD = 120;                                            // 버텨야 하는 시간(초)
 const STEPS = ['room', 'hall', 'alley', 'street', 'armed', 'store', 'defend', 'tv'];
 const player = { x: 0, z: 0, y: 1.62, yaw: 0, pitch: 0, hp: 100, weapon: null, has: {}, mag: 12, ammo: 48, cool: 0, reload: 0, shoveCd: 0, speed: 0, bob: 0, vx: 0, vz: 0, lookDX: 0, lookDY: 0, sinceHit: 9, recoil: 0, lastSwing: -9 };
 const stats = { kills: 0, heads: 0, shots: 0, hits: 0, time: 0, deaths: 0 };
@@ -55,7 +56,7 @@ function begin(cp) {
   step = checkpoint = cp; saved.set('cp', cp); const i = STEPS.indexOf(cp); zombies = []; timers = []; clearGore(); talkQ = []; talkNow = null; talkHold = false; talkDone = null; $('talk').classList.remove('show'); taken = {}; shut = 0; spawned = 0; spawnT = 0; tvOn = false; hurt = 0; hitDir = null; stuck = false; ammoCd = 0; dropT = -1;
   Object.assign(player, { hp: 100, pitch: 0, vx: 0, vz: 0, cool: 0, reload: 0, shoveCd: 0, mag: 12, ammo: 48, sinceHit: 9, recoil: 0, y: 1.62, has: { bat: i >= 1, pistol: i >= 4 }, weapon: i >= 4 ? 'pistol' : i >= 1 ? 'bat' : null, lamp: true });
   World.shutterSolid.on = false; setShutter(0); World.doors.room.open = World.doors.exit.open = false; setDoor('room', i >= 1, true); setDoor('exit', i >= 2, true); $('shutter').style.display = 'none';
-  Object.assign(Mansik, { x: 18.3, z: -53, pose: 'hide', talk: 0 });
+  breakPane(1, false, true); breakPane(3, false, true); backDoor(false, true); Object.assign(Mansik, { x: 17, z: -62.75, pose: 'hide', talk: 0 });
   for (const [k, m] of Object.entries(World.items)) m.visible = true; World.items.bat.visible = i < 1; World.items.pistol.visible = i < 4; if (i >= 4) taken.med1 = !(World.items.med1.visible = false);
   if (cp === 'room') {
     Object.assign(player, { x: -1.25, z: 4.4, yaw: .9, y: .8 }); World.night = 0; World.nightTo = 0; fade = 1; fadeTo = 0;
@@ -64,15 +65,15 @@ function begin(cp) {
     streetCrowd(); setGoal('정신 차리기', null);
     after(1.2, () => say([['', '오후 6시 10분. 재난문자가 서른일곱 개 와 있다.'], ['정우', '으아… 또 하루 다 잤네. 근데 무슨 재난문자가 이렇게 많이….'], ['정우', '“외출 금지. 문을 잠그고… 물린 사람을 피하세요”? 이게 뭔 소리야.'], ['정우', '밖에서 이상한 소리도 나고. 일단 방망이라도 들자.']], { hold: true, done: () => setGoal('책상 옆 야구방망이 챙기기', 2.72, 3.35, .6, '방망이') }));
   } else if (cp === 'armed') { Object.assign(player, { x: 22.4, z: -38.4, yaw: .9 }); World.night = World.nightTo = .45; streetCrowd(true); fade = 1; fadeTo = 0; armedGoal(); }
-  else if (cp === 'defend') { Object.assign(player, { x: 14, z: -49.5, yaw: Math.PI, ammo: 60 }); World.night = World.nightTo = .85; fade = 1; fadeTo = 0; startDefend(); }
+  else if (cp === 'defend') { Object.assign(player, { x: 16, z: -52, yaw: Math.PI, ammo: 60 }); World.night = World.nightTo = .85; fade = 1; fadeTo = 0; startDefend(); }
   show('play');
 }
 function streetCrowd(armed) { for (const [x, z] of [[8, -36], [19, -42], [1, -42.5], [30.5, -35.5]]) addZombie(x, z, { idle: true }); if (armed) armedWave(); }
 function armedWave() { for (const [x, z] of [[33, -42], [32, -33.5], [2, -37], [-3, -40], [14.5, -27]]) addZombie(x, z); }
-function armedGoal() { setGoal('편의점으로 들어가기', 14, -49, 1.6, '편의점'); }
+function armedGoal() { setGoal('성심당으로 들어가기', 16, -48.5, 1.8, '성심당'); }
 function startDefend() {
-  step = 'defend'; setGoal('셔터가 내려올 때까지 입구 지키기', 14, LINE, 2.7, '입구'); $('shutter').style.display = 'block'; Object.assign(Mansik, { x: 18.75, z: -47.7, pose: 'crank', crankYaw: 0.05 }); spawnT = 1.5; spawned = 0;
-  say([['만식', '좀비가 입구에 붙어 있으면 셔터가 안 내려가! 떼어 내!'], ['만식', '총알은 계산대 위 상자에 있어!']]);
+  step = 'defend'; setGoal('셔터가 고쳐질 때까지 성심당 안에서 버티기', 16, LINE, 2.3, '정문'); $('shutter').style.display = 'block'; Object.assign(Mansik, { x: 27.2, z: -50.2, pose: 'crank', crankYaw: Math.PI / 2 }); spawnT = .8; spawned = 0;
+  say([['만식', '셔터 모터 고치는 데 딱 2분! 그동안 안에서 버텨!'], ['만식', '총알은 계산대에 있고, 아프면 빵 먹어! 우리 집 빵 먹으면 기운 나!']]);
 }
 
 // ----- 조사할 수 있는 것 -----
@@ -81,14 +82,15 @@ const things = [
   { id: 'bat', x: 2.72, y: .6, z: 3.35, text: '들기', ok: () => step === 'room' && !player.has.bat && goal?.x, act() { player.has.bat = true; player.weapon = 'bat'; World.items.bat.visible = false; Sound.pickup(); setGoal('방에서 나가기', 1.5, 0, 1.2, '문'); say([['정우', '중학교 때 산 건데 이걸 이렇게 쓰네.']]); } },
   { id: 'doorRoom', x: 1.5, y: 1.1, z: .05, text: '열기', ok: () => step === 'room' && player.has.bat, act() { setDoor('room', true); step = 'hall'; setGoal('건물 밖으로 나가기', 12.1, -1.1, 1.2, '출구'); World.nightTo = .1; } },
   { id: 'note', x: 1.5, y: 1.5, z: -.05, r: 1.5, text: '읽기', ok: () => step === 'hall' && !taken.note && player.z < 0, act() { taken.note = 1; say([['정우', '“월세 밀린 거 3개월째”… 이 난리에도 이건 그대로네.']]); } },
-  { id: 'doorExit', x: 12.1, y: 1.1, z: -1.1, text: '열기', ok: () => step === 'hall', act() { setDoor('exit', true); step = 'alley'; setGoal('골목을 지나 큰길로 가기', 14.3, -31, 1.4, '큰길'); World.nightTo = .25; after(1.2, () => say([['주민', '총각! 거기 있지 말고 뛰어! 큰길 건너 편의점에 사람 있어!'], ['정우', '저건… 사람이 아니잖아.']])); } },
+  { id: 'doorExit', x: 12.1, y: 1.1, z: -1.1, text: '열기', ok: () => step === 'hall', act() { setDoor('exit', true); step = 'alley'; setGoal('골목을 지나 큰길로 가기', 14.3, -31, 1.4, '큰길'); World.nightTo = .25; after(1.2, () => say([['주민', '총각! 거기 있지 말고 뛰어! 큰길 건너 성심당에 사람 있어!'], ['정우', '저건… 사람이 아니잖아.']])); } },
   { id: 'pistol', x: 23.3, y: .15, z: -38.6, r: 2.6, text: '줍기', ok: () => !player.has.pistol && (step === 'street' || step === 'alley'), act() { player.has.pistol = true; player.weapon = 'pistol'; View.raise = 0; World.items.pistol.visible = false; Sound.pickup(); Sound.click(); step = 'armed'; checkpoint = 'armed'; saved.set('cp', 'armed'); World.nightTo = .5; armedGoal(); toast('권총을 얻었습니다'); armedWave(); say([['정우', '군대에서 쏴 본 게 다인데… 머리를 노리자.'], ['만식', '그렇지! 이제 이리로 와! 얼른!']]); } },
-  { id: 'mansik', x: 17.6, y: 1.4, z: -53, r: 3, text: '대화', ok: () => step === 'store', act() {
+  { id: 'mansik', x: 17, y: 1.5, z: -61.9, r: 3, text: '대화', ok: () => step === 'store', act() {
     if (zombies.some(e => !e.dead && Math.hypot(e.x - player.x, e.z - player.z) < 11 && e.state === 'chase')) return say([['만식', '뒤, 뒤! 쟤네부터 어떻게 좀 해 봐!']]);
-    say([['만식', '정우 맞지? 살아 있었네! 너 외상값 사만 칠천 원 있는 거 알지?'], ['정우', '사장님, 지금 그게 중요해요?'], ['만식', '중요하지! 아무튼 셔터가 고장 나서 손으로 돌려야 돼. 그동안 네가 입구 좀 막아.'], ['정우', '저 혼자요?'], ['만식', '외상값 까 줄게.'], ['정우', '…해 보죠.']], { hold: true, look: Mansik, done: () => { checkpoint = 'defend'; saved.set('cp', 'defend'); World.nightTo = .9; startDefend(); } }); } },
-  { id: 'ammo', x: 16.6, y: 1.3, z: -51.3, r: 2.4, text: '챙기기', ok: () => player.has.pistol && ammoCd <= 0 && player.ammo < 72, act() { player.ammo = Math.min(96, player.ammo + 48); ammoCd = 14; Sound.pickup(); toast('탄약 +48'); } },
-  ...['med1', 'med2', 'med3', 'med4'].map((id, i) => { const [x, z] = [[14.8, -6.5], [9.2, -49], [17.7, -57], [22.6, -45.6]][i]; return { id, x, y: .3, z, r: 2.3, text: '치료', ok: () => !taken[id] && player.hp < 100, act() { taken[id] = 1; World.items[id].visible = false; player.hp = Math.min(100, player.hp + 50); Sound.pickup(); toast('체력 +50'); } }; }),
-  { id: 'tv', x: 14.9, y: 2, z: -57.5, r: 4.5, text: '보기', ok: () => step === 'tv' && tvOn, act() { step = 'end'; say([['미스터 닥터', '시민 여러분, 안심하십시오. 저 미스터 닥터가 치료제를 완성했습니다.'], ['미스터 닥터', '살고 싶은 분은 닥터타워로 오십시오. 한 분도 빠짐없이… 환영합니다.'], ['만식', '들었지? 치료제래! 저 양반 옛날에 시장에서 만병통치약 팔던 사람 같긴 한데….'], ['정우', '그래도 다른 방법이 없잖아요. 가요, 닥터타워로.'], ['무전기', '(치직) …그 방송… 믿지 마라….'], ['정우', '…방금 뭐였지?']], { hold: true, look: { x: 14.9, z: -57.9, y: 2.2 }, done: finish }); } },
+    say([['만식', '정우 맞지? 살아 있었네! 너 외상 빵값 사만 칠천 원 있는 거 알지?'], ['정우', '사장님, 지금 그게 중요해요?'], ['만식', '중요하지! 우리 성심당은 전쟁통에도 빵을 구웠어. 이깟 좀비한테 가게 못 내줘.'], ['만식', '근데 셔터 모터가 나갔어. 고치는 데 2분만 줘. 그동안 네가 안에서 좀 막아.'], ['정우', '저 혼자요?'], ['만식', '외상값 까 줄게. 튀김소보로도 마음껏 먹고.'], ['정우', '…해 보죠.']], { hold: true, look: Mansik, done: () => { checkpoint = 'defend'; saved.set('cp', 'defend'); World.nightTo = .9; startDefend(); } }); } },
+  { id: 'ammo', x: 7.7, y: 1.3, z: -53.2, r: 2.4, text: '챙기기', ok: () => player.has.pistol && ammoCd <= 0 && player.ammo < 72, act() { player.ammo = Math.min(96, player.ammo + 48); ammoCd = 14; Sound.pickup(); toast('탄약 +48'); } },
+  ...FOODS.map(f => ({ id: f.id, x: f.x, y: f.y + .25, z: f.z, r: 2.1, text: `${f.name} 먹기`, ok: () => !taken[f.id] && player.hp < 100, act() { taken[f.id] = 1; World.items[f.id].visible = false; player.hp = Math.min(100, player.hp + f.hp); for (const t of [0, .16, .34]) after(t, () => Sound.noise(.09, .35, 1500)); Sound.pickup(); toast(`${f.name}! 체력 +${f.hp}`); after(25, () => { taken[f.id] = 0; World.items[f.id].visible = true; }); } })),
+  ...['med1', 'med4'].map((id, i) => { const [x, z] = [[14.8, -6.5], [22.6, -45.6]][i]; return { id, x, y: .3, z, r: 2.3, text: '치료', ok: () => !taken[id] && player.hp < 100, act() { taken[id] = 1; World.items[id].visible = false; player.hp = Math.min(100, player.hp + 50); Sound.pickup(); toast('체력 +50'); } }; }),
+  { id: 'tv', x: 8.6, y: 1.8, z: -59.4, r: 3.6, text: '보기', ok: () => step === 'tv' && tvOn, act() { step = 'end'; say([['미스터 닥터', '시민 여러분, 안심하십시오. 저 미스터 닥터가 치료제를 완성했습니다.'], ['미스터 닥터', '살고 싶은 분은 닥터타워로 오십시오. 한 분도 빠짐없이… 환영합니다.'], ['만식', '들었지? 치료제래! 저 양반 옛날에 시장에서 만병통치약 팔던 사람 같긴 한데….'], ['정우', '그래도 다른 방법이 없잖아요. 가요, 닥터타워로.'], ['무전기', '(치직) …그 방송… 믿지 마라….'], ['정우', '…방금 뭐였지?']], { hold: true, look: { x: 8.6, z: -63.4, y: 1.8 }, done: finish }); } },
 ];
 let focus = null;
 function findThing() {
@@ -218,18 +220,20 @@ const GOAL_KILLS = 30;
 function story(dt) {
   const p = player;
   if (step === 'alley' && p.z < -29.5) { step = 'street'; World.nightTo = .4; toast('대전 은행동, 대종로480번길'); setGoal('순찰차 옆 권총 줍기', 23.3, -38.6, .5, '권총'); say([['만식', '어이! 거기 학생! 순찰차 옆에 총 떨어져 있어! 그거 들고 뛰어와!'], ['정우', '학생 아닌데… 아무튼 총!']]); }
-  if (step === 'armed' && p.z < LINE - .3 && p.x > 4) { step = 'store'; World.nightTo = .7; setGoal('만식에게 말 걸기', 17.6, -53, 1.7, '만식'); }
+  if (step === 'armed' && p.z < LINE - .3 && p.x > 4) { step = 'store'; World.nightTo = .7; toast('성심당 본점'); setGoal('안쪽 고로케 코너의 만식에게 말 걸기', 17, -62.4, 1.9, '만식'); }
   if (step === 'defend') {
-    stuck = zombies.some(e => !e.dead && e.x > 8.5 && e.x < 19.5 && e.z < LINE + 1.4); const alive = zombies.reduce((n, e) => n + !e.dead, 0);
+    const alive = zombies.reduce((n, e) => n + !e.dead, 0);
     if (dropT < 0) {
-      if (!stuck) shut = Math.min(1, shut + dt / (52 - ease * 6)); $('shutter').classList.toggle('stuck', stuck); $('shutter-text').textContent = stuck ? '셔터가 걸렸다! 입구의 좀비를 처치하세요' : `셔터 내리는 중 ${Math.floor(shut * 100)}%`; $('shutter-fill').style.transform = `scaleX(${shut})`; setShutter(shut * .27);
-      if ((spawnT -= dt) <= 0 && alive < 4 + shut * 5 - ease) { const q = [[-17, -38], [32.5, -40], [14.5, -24], [31, -33.5], [-13, -44]][spawned++ % 5]; addZombie(q[0] + rnd(-1, 1), q[1] + rnd(-1, 1), { fast: 1.25 + shut * .35 }); spawnT = spawned < 4 ? .8 : rnd(1.6, 3) * (1 - shut * .45); }
-      if (shut > .5 && !taken.half) { taken.half = 1; say([['만식', '반 왔다! 팔 빠지겠네, 조금만 더 버텨!']]); }
-      if (shut >= 1) { dropT = 0; $('shutter').style.display = 'none'; }
-    } else if (dropT < 1) { dropT = Math.min(1, dropT + dt / .35); setShutter(.27 + .73 * dropT * dropT); if (dropT >= 1) { World.shutterSolid.on = true; Nav.build(); if (p.z > LINE - .5) p.z = LINE - .6; Sound.thud(null, true); Sound.noise(1, .5, 900); shake = .6; for (const e of zombies) if (!e.dead && e.z > LINE - .4) e.gone = true; zombies = zombies.filter(e => !e.gone); setGoal('안에 남은 좀비 처치하기', null); } }
-    else if (!alive) { step = 'tv'; Object.assign(Mansik, { x: 17.6, z: -56.9, pose: 'hide' }); setGoal('TV 확인하기', 14.9, -57.6, 2.3, 'TV'); tvOn = true; Sound.tone(900, .12, 'sine', 900, .08); say([['만식', '살았다…! 어? 야, 저기 TV 좀 봐 봐!']]); }
-    if (step === 'defend' && dropT >= 1 && Math.random() < dt * .7) Sound.thud({ x: rnd(11, 17), z: LINE }, true);
-  } else if ((step === 'tv' || step === 'end') && Math.random() < dt * .35) Sound.thud({ x: rnd(11, 17), z: LINE }, false);
+      stuck = p.z > LINE + .8; if (!stuck) shut = Math.min(1, shut + dt / HOLD); const left = Math.ceil((1 - shut) * HOLD); $('shutter').classList.toggle('stuck', stuck); $('shutter-text').textContent = stuck ? '성심당 안으로 돌아가세요!' : `버티기 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; $('shutter-fill').style.transform = `scaleX(${shut})`;
+      // 정문으로 시작해 진열창과 주방 뒷문이 차례로 뚫린다
+      const t = shut * HOLD, open = (at, id, fn, line) => { if (t > at && !taken[id]) { taken[id] = 1; fn(); shake = Math.max(shake, .35); say([['만식', line]]); } };
+      open(28, 'w3', () => breakPane(3, true), '오른쪽 진열창이 깨졌어! 저쪽으로도 들어온다!'); open(56, 'wb', () => backDoor(true), '주방 뒷문이야! 튀김기 쪽으로 온다!'); open(84, 'w1', () => breakPane(1, true), '왼쪽 창도 나갔어! 조금만, 조금만 더!');
+      if ((spawnT -= dt) <= 0 && alive < 4 + shut * 5 - ease) { const back = taken.wb && spawned % 3 === 2, q = back ? [11.2, -65.6] : [[31, -37], [2, -37], [14.5, -27], [33, -41], [-3, -41]][spawned % 5]; spawned++; const e = addZombie(q[0] + rnd(-.8, .8), q[1] + rnd(-.5, .5), { fast: 1.25 + shut * .35 }); if (back) wake(e); spawnT = spawned < 4 ? .7 : rnd(1.6, 3) * (1 - shut * .45); }
+      if (shut >= 1) { dropT = 0; $('shutter').style.display = 'none'; say([['만식', '됐다! 셔터 내려간다!']]); }
+    } else if (dropT < 1) { dropT = Math.min(1, dropT + dt / .8); setShutter(dropT * dropT); if (dropT >= 1) { World.shutterSolid.on = true; backDoor(false); if (p.z > LINE - .5) { p.z = LINE - .7; p.x = clamp(p.x, 9.4, 22.6); } if (p.z < SHOP.z0 + .2) p.z = SHOP.z0 + .5; Sound.thud(null, true); Sound.noise(1, .5, 900); shake = .6; zombies = zombies.filter(e => e.dead || (e.z < LINE - .2 && e.z > SHOP.z0)); setGoal('안에 남은 좀비 처치하기', null); } }
+    else if (!alive) { step = 'tv'; Object.assign(Mansik, { x: 10.7, z: -57.2, pose: 'hide' }); setGoal('튀김 주방의 TV 확인하기', 8.6, -63.3, 2.3, 'TV'); tvOn = true; Sound.tone(900, .12, 'sine', 900, .08); say([['만식', '살았다…! 어? 야, 저기 주방 TV 좀 봐 봐!']]); }
+    if (step === 'defend' && dropT >= 1 && Math.random() < dt * .7) Sound.thud({ x: rnd(9, 23), z: LINE }, true);
+  } else if ((step === 'tv' || step === 'end') && Math.random() < dt * .35) Sound.thud({ x: rnd(9, 23), z: LINE }, false);
 }
 
 // ----- 그리기 -----
@@ -258,8 +262,8 @@ function draw(dt) {
 }
 
 // ----- 시작 -----
-buildLight(); buildRoom(); buildOutside(); buildDaejeon(); buildStore(); buildMansik(); buildView(); Nav.build(); setShutter(0); drawTV(0, false);
-bake(scene, new Set([camera, Mansik.g, Light.sky, View.star, World.shutter, ...World.bags, ...World.cars, ...World.buses, World.goods, ...World.shelves.flatMap(r => r.old), ...Object.values(World.items), ...Object.values(World.doors).map(d => d.g)])); resized(); show('title');
+buildLight(); buildRoom(); buildOutside(); buildDaejeon(); buildBakery(); buildMansik(); buildView(); Nav.build(); setShutter(0); drawTV(0, false);
+bake(scene, new Set([camera, Mansik.g, Light.sky, View.star, World.shutter, World.back.g, ...Object.values(World.panes).flatMap(q => [q.m, q.j, q.g]), ...World.bags, ...World.cars, ...World.buses, ...Object.values(World.items), ...Object.values(World.doors).map(d => d.g)])); resized(); show('title');
 const clock = new THREE.Clock(), STEP = 1 / 60; let acc = 0, slow = 0, frames = 0;
 for (const [x, z] of [[13, -41], [18, -37], [9, -39.5]]) addZombie(x, z, { idle: true, yaw: -1.4 });
 renderer.setAnimationLoop(() => {

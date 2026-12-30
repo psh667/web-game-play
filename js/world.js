@@ -1,7 +1,7 @@
 'use strict';
-// 1장의 무대: 원룸 → 복도 → 골목 → 큰길 → 편의점. 단위는 미터, 북쪽이 -z.
+// 1장의 무대: 원룸 → 복도 → 골목 → 큰길 → 성심당(bakery.js). 단위는 미터, 북쪽이 -z.
 const solids = [];                                         // {x0,x1,z0,z1,h}
-const World = { doors: {}, items: {}, blink: [], bags: [], cars: [], buses: [], shelves: [], night: 0 };
+const World = { doors: {}, items: {}, blink: [], bags: [], cars: [], buses: [], night: 0 };
 
 function paint(w, h, fn, meters = 0) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h);
@@ -155,43 +155,6 @@ function buildOutside() {
   // 신호등과 가로등
   for (const [x, z, s] of [[18.5, -44.9, -1], [10, -31, 1]]) { add(cyl(.09, 5.4, 8, .06), M.metal, x, 2.7, z); add(box(1.1, .36, .22), M.dark, x + s * .7, 5.2, z); const m = lit('#ffae20', 2.4); add(new THREE.SphereGeometry(.12, 10, 8), m, x + s * .7, 5.2, z + s * .1, { cast: false }); World.blink.push({ m, base: m.color.clone(), rate: 4, phase: 0 }); }
 }
-
-function buildStore() {
-  const H = 3.2, Z = -46.5;
-  block(4, 20, -58, Z, -.1, .06, M.tile, false, false); block(4, 20, -58, Z, H, H + .2, M.ceil, false); block(4, 20, -62, -47.4, H + .2, 11, M.facade, false); block(4, 20, -47.5, Z, H + .2, H + 1.6, plain('#e9e6dc'), false);
-  block(3.8, 4, -58, Z, 0, H, M.white); block(20, 20.2, -58, Z, 0, H, M.white); block(4, 20, -58.2, -58, 0, H, M.white);
-  block(4, 10, Z - .15, Z, 0, H + .2, M.white); block(18, 20, Z - .15, Z, 0, H + .2, M.white);
-  sign('24시 만식이네 편의점', '#1f7a4a', '#fff', 11, 1.2, 12, H + .9, Z + .02, 0, 1.0);
-  const poster = (t, bg, fg, x) => sign(t, bg, fg, 1.5, 1.9, x, 1.5, Z + .012); poster('1+1', '#e33b2e', '#ffe14a', 5.4); poster('도시락', '#f3c13a', '#5b1d12', 7.2); poster('알바', '#ffffff', '#1f7a4a', 9); poster('택배', '#2458c5', '#fff', 19);
-  // 셔터(위로 말려 있다)
-  World.shutter = block(10, 18, Z - .1, Z - .04, 0, 3.1, M.shutter, true); World.shutterSolid = World.shutter.userData.solid; World.shutterSolid.on = false;
-  block(9.9, 18.1, Z - .3, Z + .05, 2.95, 3.4, M.metal, false);
-  for (const [x, z] of [[13.1, Z + .5], [15, Z - .8], [12, Z + .9], [16.6, Z + .4], [14, Z - .4], [11, Z - .6]]) add(new THREE.CircleGeometry(rnd(.12, .3), 3), M.glass, x, .075, z, { rx: -Math.PI / 2, rz: rnd(6), cast: false });
-  // 진열대: 상품은 한 번에 그린다
-  const goods = [], colors = ['#d8412f', '#f0b429', '#2f7dc4', '#3f9b57', '#e9e4d6', '#d86fa0', '#7a4bb0', '#e07b2c'];
-  const shelf = (x0, x1, z0, z1) => {
-    block(x0, x1, z0, z1, .06, .2, M.metal, false); const cx = (x0 + x1) / 2, row = { cx, z0, z1, old: [] }; World.shelves.push(row); block(cx - .02, cx + .02, z0, z1, .06, 1.5, M.white, false); solid(x0, x1, z0, z1, 1.45);
-    for (const y of [.5, .85, 1.2]) row.old.push(block(x0 + .05, x1 - .05, z0, z1, y, y + .03, M.white, false));
-    for (const y of [.2, .53, .88, 1.23]) for (let z = z0 + .12; z < z1 - .08; z += .15) for (const s of [-1, 1]) if (Math.random() < .74) goods.push([cx + s * rnd(.17, .3), y, z, rnd(.1, .15), rnd(.13, .25), rnd(.08, .12), colors[Math.abs(Math.floor(z * 1.4) + Math.floor(y * 9) + s) % 8]]);
-  };
-  shelf(6.6, 7.6, -55.5, -50); shelf(9.6, 10.6, -55.5, -50.6); shelf(12.6, 13.6, -55.5, -50.6);
-  const stocked = goods.length; for (let i = 0; i < 46; i++) goods.push([rnd(5, 18), .06, rnd(-57, -47.5), .14, .1, .1, colors[i % 8]]);
-  const o = new THREE.Object3D(), c = new THREE.Color(), gm = new THREE.MeshStandardMaterial({ roughness: .5 });
-  for (const list of [goods.slice(0, stocked), goods.slice(stocked)]) { const im = new THREE.InstancedMesh(box(1, 1, 1), gm, list.length); World.goods ??= im; list.forEach(([x, y, z, w, h, d, col], i) => { o.position.set(x, y + h / 2, z); o.rotation.y = rnd(-.2, .2) + (y < .1 ? rnd(6) : 0); o.scale.set(w, h, d); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.set(col)); }); im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); }
-  // 음료 냉장고
-  block(4.1, 4.9, -57.5, -48.5, .06, 2.3, M.dark); for (let z = -57.4; z < -48.8; z += 1.1) { add(new THREE.PlaneGeometry(1, 1.9), World.fridgeM ??= new THREE.MeshBasicMaterial({ map: World.fridge ??= paint(256, 486, (g, w, h) => { g.fillStyle = '#d7ecf5'; g.fillRect(0, 0, w, h); for (let y = 0; y < 5; y++) for (let x = 0; x < 8; x++) { g.fillStyle = colors[(x * 3 + y * 5) % 8]; g.fillRect(x * 31 + 7, y * 96 + 26, 21, 62); g.fillRect(x * 31 + 12, y * 96 + 16, 11, 12); } g.fillStyle = '#9ab'; for (let y = 0; y < 5; y++) g.fillRect(0, y * 96 + 88, w, 6); }), color: '#8a8a8a' }), 4.92, 1.2, z + .5, { ry: Math.PI / 2, cast: false }); }
-  // 계산대와 벽걸이 TV
-  block(16.2, 17, -55.5, -50.5, .06, 1.02, plain('#2f6f4c')); block(16.1, 17.1, -55.5, -50.4, 1.02, 1.08, M.white, false); add(box(.4, .34, .36), M.dark, 16.6, 1.25, -53.6, { ry: -.3 });
-  block(19.6, 19.98, -56, -50, .06, 2.2, M.dark, true); for (let i = 0; i < 90; i++) add(box(.05, .1, .07), World['c' + i % 5] ??= plain(['#eee', '#b33', '#36a', '#dca', '#474'][i % 5]), 19.58, .6 + (i % 5) * .32, -55.8 + Math.floor(i / 5) * .32, { cast: false });
-  World.tv = { c: document.createElement('canvas') }; World.tv.c.width = 640; World.tv.c.height = 360; World.tv.t = new THREE.CanvasTexture(World.tv.c); World.tv.t.colorSpace = THREE.SRGBColorSpace;
-  add(box(2.1, 1.24, .08), M.dark, 14.9, 2.3, -57.93); World.tv.m = add(new THREE.PlaneGeometry(2, 1.12), new THREE.MeshBasicMaterial({ map: World.tv.t }), 14.9, 2.3, -57.88, { cast: false });
-  // 탄약 상자와 구급상자
-  const crate = (id, x, y, z, col, text) => { const g = new THREE.Group(); scene.add(g); g.position.set(x, y, z); add(box(.46, .26, .3), plain(col), 0, .13, 0, { parent: g }); add(box(.48, .04, .32), M.dark, 0, .27, 0, { parent: g }); const t = sign(text, col, '#fff', .3, .12, 0, 0, 0); g.add(t); t.position.set(0, .13, .153); return World.items[id] = g; };
-  crate('ammo', 16.6, 1.08, -51.3, '#4c5a34', '탄약'); crate('med1', 14.8, 0, -6.5, '#b8352c', '구급'); crate('med2', 9.2, .06, -49, '#b8352c', '구급'); crate('med3', 17.7, .06, -57, '#b8352c', '구급'); crate('med4', 22.6, .05, -45.6, '#b8352c', '구급');
-  const p = World.items.pistol = makePistol(); p.position.set(25.2, 1.06, -40.45); p.rotation.set(0, .5, Math.PI / 2); scene.add(p); p.position.set(23.3, .06, -38.6);
-  // 천장 등
-  World.tubes = []; for (const x of [8.5, 15.5]) for (const z of [-55, -50]) { const m = lit('#eaf6ff', 1.7); add(box(1.6, .06, .18), m, x, H - .05, z, { cast: false }); World.tubes.push(m); }
-}
 function makePistol() {
   const g = new THREE.Group(), steel = plain('#3a3d42', { metalness: .7, roughness: .35 }), grip = plain('#1a1a1c');
   const slide = add(box(.034, .036, .2), steel, 0, .03, -.05, { parent: g }); add(box(.03, .024, .17), grip, 0, .002, -.04, { parent: g }); add(box(.03, .12, .046), grip, 0, -.06, .035, { parent: g, rx: .22 });
@@ -225,19 +188,19 @@ function buildLight() {
   Light.muzzle = new THREE.PointLight('#ffc070', 0, 14, 1.6); camera.add(Light.muzzle); Light.muzzle.position.set(.1, 0, -.9);
   Light.fill = new THREE.PointLight('#ffe6c8', .55, 3.5, 1); camera.add(Light.fill); Light.fill.position.set(0, .1, .15);   // 코앞의 얼굴이 까맣게 되지 않게
   Light.hall = new THREE.PointLight('#ffd9a0', 5, 9, 1.6); Light.hall.position.set(4, 2.4, -1.1); scene.add(Light.hall); add(new THREE.SphereGeometry(.12, 10, 8), Light.hallM = lit('#ffe2b0', 1.8), 4, 2.55, -1.1, { cast: false });
-  Light.store = [8.5, 15.5].map(x => { const l = new THREE.PointLight('#e4f2ff', 20, 17, 1.5); l.position.set(x, 2.55, -52.5); scene.add(l); return l; });
+  Light.store = [[10.6, -55.4], [21.3, -55.4]].map(([x, z]) => { const l = new THREE.PointLight('#ffd9a0', 26, 22, 1.35); l.position.set(x, 2.75, z); scene.add(l); return l; });
   Light.sunVec = new THREE.Vector3(-46, 27, 14);
 }
 const mixC = (out, a, b, k) => out.set(a).lerp(mixC.t.set(b), k); mixC.t = new THREE.Color();
 function updateLight(t, dt, p) {
   const n = World.night = damp(World.night, World.nightTo ?? 0, .5, dt), l = Light;
   mixC(l.sun.color, '#ffab66', '#7f9ad8', n); l.sun.intensity = lerp(3.2, .7, n); mixC(l.hemi.color, '#c6b3b8', '#5a6da0', n); mixC(l.hemi.groundColor, '#574238', '#1a1c28', n); l.hemi.intensity = lerp(1.7, 1.5, n);
-  mixC(l.sky.material.color, '#ffffff', '#1b2440', n); mixC(scene.fog.color, '#b07a5a', '#0d1220', n); scene.fog.density = lerp(.0045, .0095, n); scene.environmentIntensity = lerp(.7, .3, n) * (p.z > -2.4 && p.x < 12.2 ? .35 : 1); renderer.toneMappingExposure = lerp(1, 1.25, n);
+  mixC(l.sky.material.color, '#ffffff', '#1b2440', n); mixC(scene.fog.color, '#b07a5a', '#0d1220', n); scene.fog.density = lerp(.0045, .0095, n); scene.environmentIntensity = lerp(.7, .3, n) * (p.z > -2.4 && p.x < 12.2 ? .35 : p.z < -47.5 ? .55 : 1); renderer.toneMappingExposure = lerp(1, 1.25, n);
   if (World.sky && p.z < -28 && p.z > -52 && (World.sky.at += dt) > .16) { World.sky.at = 0; drawSkyRoad(t); }
   l.sun.position.set(p.x, 0, p.z).add(l.sunVec); l.sun.target.position.set(p.x, 0, p.z); l.sky.position.set(p.x, 0, p.z);
-  const inside = p.z > -2.4 && p.x < 12.2, store = p.z < -46; l.torch.intensity = damp(l.torch.intensity, (p.lamp === false ? 0 : 1) * (inside ? 8 : store ? 4 : lerp(6, 34, n)) * clamp((p.front ?? 9) / 5, .16, 1), 9, dt);
+  const inside = p.z > -2.4 && p.x < 12.2, store = p.z < -47.5; l.torch.intensity = damp(l.torch.intensity, (p.lamp === false ? 0 : 1) * (inside ? 8 : store ? 4 : lerp(6, 34, n)) * clamp((p.front ?? 9) / 5, .16, 1), 9, dt);
   const f = Math.sin(t * 31) * Math.sin(t * 7.3) > .55 ? .15 : 1; l.hall.intensity = 6 * f; l.hallM.color.set('#ffe2b0').multiplyScalar(1.8 * f);
-  const q = Math.sin(t * 23) * Math.sin(t * 1.7) > .8 ? .4 : 1; l.store[0].intensity = 15 * q; l.store[1].intensity = 16; World.tubes[0].color.setRGB(1.6 * q, 1.7 * q, 1.8 * q);
+  const q = Math.sin(t * 23) * Math.sin(t * 1.7) > .8 ? .4 : 1; l.store[0].intensity = 26 * q; l.store[1].intensity = 26; World.cove.color.setScalar(.86 * (.75 + q * .25)); World.cloth.color.setScalar(.92 * (.8 + q * .2));
   for (const b of World.blink) b.m.color.copy(b.base).multiplyScalar(Math.sin(t * b.rate + b.phase) > 0 ? 1 : .08);
   for (const d of Object.values(World.doors)) { d.turn = damp(d.turn, d.open ? 1 : 0, 6, dt); d.g.rotation.y = d.turn * (d.vertical ? 1.75 : 1.75); }
 }
@@ -246,7 +209,7 @@ function setShutter(k) { World.shutter.scale.y = Math.max(.02, k); World.shutter
 
 // ----- 길찾기와 충돌 -----
 const Nav = {
-  x0: -31, z0: -59, w: 156, h: 134, c: .5, bad: null, dist: null, q: null, last: -1,
+  x0: -31, z0: -68, w: 156, h: 152, c: .5, bad: null, dist: null, q: null, last: -1,
   cell(x, z) { return clamp(Math.floor((z - this.z0) / this.c), 0, this.h - 1) * this.w + clamp(Math.floor((x - this.x0) / this.c), 0, this.w - 1); },
   build() {
     this.bad ??= new Uint8Array(this.w * this.h); this.dist ??= new Int16Array(this.w * this.h); this.q ??= new Int32Array(this.w * this.h); this.bad.fill(0); this.last = -1;

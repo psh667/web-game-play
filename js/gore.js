@@ -2,7 +2,7 @@
 // 피, 살점, 떨어져 나간 머리, 탄피와 탄창: 튀고, 떨어지고, 바닥과 벽에 남는다
 const Gore = { solids: [], heads: [], t: 0 };
 const gv = new THREE.Vector3(), gw = new THREE.Vector3(), gm = new THREE.Matrix4(), gq = new THREE.Quaternion(), gs = new THREE.Vector3(), gc = new THREE.Color(), gUP = new THREE.Vector3(0, 1, 0), gHID = new THREE.Matrix4().makeScale(0, 0, 0);
-const floorY = (x, z) => x > 4 && x < 20 && z < -47.8 && z > -58 ? .066 : .018;
+const floorY = (x, z) => x > 4 && x < 28 && z < -47.5 && z > -67 ? .066 : .018;
 
 // ----- 핏방울: 날아가는 방향으로 늘어난다 -----
 {

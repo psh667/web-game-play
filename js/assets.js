@@ -42,7 +42,6 @@ const Assets = { sky: false, props: {} };
     }),
     glb('things').then(g => { const T = {}; for (const n of g.scene.children) T[n.name.replace('thing_', '')] = n; placeThings(T); }), glb('mansik').then(setMansik), glb('gun').then(setGun),
     fetch('assets/voice.mp3').then(r => { if (!r.ok) throw Error('voice'); return r.arrayBuffer(); }).then(b => { Sound.raw = b; if (Sound.ctx) Sound.unlock(); }),
-    get('fridge', true).then(t => { World.fridgeM.map = t; World.fridgeM.color.set('#b9c4c9'); World.fridgeM.needsUpdate = true; }),
     Promise.allSettled([glb('zombie'), glb('zombie-woman'), glb('zombie-cop')]).then(r => { const o = [{ share: 5, tall: 1.76 }, { share: 3.4, tall: 1.66, skin: 1.25 }, { share: 1.2, tall: 1.82, skin: 1.3 }]; r.forEach((x, i) => { o[i].gltf = x.value; if (!x.value) console.warn('좀비 자료를 불러오지 못했습니다', i); }); if (!r[0].value) throw r[0].reason; setZed(o.filter(x => x.gltf)); }),
   ];
   Assets.ready = Promise.allSettled(jobs).then(r => { for (const x of r) if (x.status === 'rejected') console.warn('자료를 불러오지 못했습니다', x.reason?.message ?? x.reason); });
@@ -51,7 +50,7 @@ function placeProps(P) {
   const root = new THREE.Group(); scene.add(root); const put = (name, x, y, z, ry = 0, s = 1) => { const o = P[name].clone(); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); root.add(o); return o; };
   for (const b of World.bags) { b.visible = false; put('trashbag', b.position.x, b.position.y - .27, b.position.z, b.rotation.y * 1.7, rnd(.95, 1.25)); }
   for (const c of World.cars) if (c.userData.cover) { c.visible = false; put('covered_car', c.position.x, 0, c.position.z, c.rotation.y + Math.PI / 2); }
-  for (const [x, z, r] of [[12.75, -11.2, .4], [16.05, -8.4, 2], [5, -31, 1], [21.4, -46.9, 0]]) put('metal_trash_can', x, .03, z, r);
+  for (const [x, z, r] of [[12.75, -11.2, .4], [16.05, -8.4, 2], [5, -31, 1], [29.6, -46.9, 0]]) put('metal_trash_can', x, .03, z, r);
   for (const [x, z, r] of [[12.55, -21.5, Math.PI / 2], [3.3, -47.1, 0], [27, -30.6, Math.PI]]) put('utility_box_01', x, .05, z, r);
   for (const [x, y, z, r] of [[15.95, .2, -3.2, .3], [15.8, .2, -3.9, 1.2], [15.9, .56, -3.5, .7], [9.2, .23, -31, 2]]) put('cardboard_box_01', x, y, z, r, 1.1);
   bake(root);
@@ -65,6 +64,5 @@ function placeThings(T) {
     else if (n++ === 0) put('wreck', c.position.x, .12, c.position.z, c.rotation.y); else put('car', c.position.x, 0, c.position.z, c.rotation.y, [.75, .95, 1.35]);
   }
   World.buses.forEach((b, i) => { b.visible = false; put('bus', b.position.x, 0, b.position.z, b.rotation.y, [[.62, .66, .6], [.5, .6, .8], [.72, .7, .64], [.8, .66, .52]][i]); });
-  World.goods.visible = false; World.shelves.forEach((r, i) => { for (const o of r.old) o.visible = false; const L = r.z1 - r.z0; for (const s of [-1, 1]) { const chips = (i + (s > 0)) % 2, k = chips ? 2 : 3, w = L / k; for (let j = 0; j < k; j++) put(chips ? 'chips' : 'drinks', r.cx + s * (chips ? .27 : .22), .16, r.z0 + w * (j + .5), s * Math.PI / 2, null, [w / (chips ? 2.73 : 1.81), chips ? 1.02 : 1.08, chips ? .85 : 1]); } });
   bake(root);
 }

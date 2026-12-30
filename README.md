@@ -19,6 +19,8 @@ three.js 0.180 (MIT), Poly Haven 자료(CC0) 사용
 - 과자 진열대: “Supermarket Potato Chips Shelf Asset” by Rendevr, https://sketchfab.com/3d-models/supermarket-potato-chips-shelf-asset-4e4ccc3074f0474bbfa23611c46a4029
 - 권총과 팔: “fps pistol Animated” by bumstrum, https://sketchfab.com/3d-models/fps-pistol-animated-a8cdd6c2e936484aaf67e1786c8320d9
 
+성심당(대전 은행동)은 실제 가게를 배경으로 삼은 팬 창작입니다. 업체와 관계가 없고, 만식을 비롯한 등장인물과 사건은 모두 지어낸 것입니다.
+
 거리 자료: © OpenStreetMap contributors (ODbL), https://www.openstreetmap.org/copyright
 
 정우 목소리(CC0): qubodup, thebardofblasphemy (OpenGameArt)
