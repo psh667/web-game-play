@@ -242,7 +242,7 @@ function draw(dt) {
 
 // ----- 시작 -----
 buildLight(); buildRoom(); buildOutside(); buildStore(); buildMansik(); buildView(); Nav.build(); setShutter(0); drawTV(0, false);
-bake(scene, new Set([camera, Mansik.g, Light.sky, View.star, World.shutter, ...World.bags, ...World.cars.filter(c => c.userData.cover), ...Object.values(World.items), ...Object.values(World.doors).map(d => d.g)])); resized(); show('title');
+bake(scene, new Set([camera, Mansik.g, Light.sky, View.star, World.shutter, ...World.bags, ...World.cars, ...World.buses, World.goods, ...World.shelves.flatMap(r => r.old), ...Object.values(World.items), ...Object.values(World.doors).map(d => d.g)])); resized(); show('title');
 const clock = new THREE.Clock(), STEP = 1 / 60; let acc = 0, slow = 0, frames = 0;
 for (const [x, z] of [[13, -41], [18, -37], [9, -39.5]]) addZombie(x, z, { idle: true, yaw: -1.4 });
 renderer.setAnimationLoop(() => {

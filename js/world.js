@@ -1,7 +1,7 @@
 'use strict';
 // 1장의 무대: 원룸 → 복도 → 골목 → 큰길 → 편의점. 단위는 미터, 북쪽이 -z.
 const solids = [];                                         // {x0,x1,z0,z1,h}
-const World = { doors: {}, items: {}, blink: [], bags: [], cars: [], night: 0 };
+const World = { doors: {}, items: {}, blink: [], bags: [], cars: [], buses: [], shelves: [], night: 0 };
 
 function paint(w, h, fn, meters = 0) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h);
@@ -73,14 +73,15 @@ function car(x, z, ry, color, police, cover) {
   for (const wx of [-1.4, 1.42]) for (const wz of [-.82, .82]) { add(cyl(.34, .22, 16), M.rubber, wx, .34, wz, { parent: g, rx: Math.PI / 2 }); add(cyl(.18, .24, 8), M.metal, wx, .34, wz, { parent: g, rx: Math.PI / 2 }); }
   for (const wz of [-.62, .62]) { add(box(.05, .14, .32), police ? lit('#ffe9c0', 2) : M.white, 2.3, .68, wz, { parent: g, cast: false }); add(box(.05, .13, .3), plain('#7a1712'), -2.24, .78, wz, { parent: g, cast: false }); }
   if (police) {
+    g.userData.police = [];
     add(box(1.5, .3, 1.9), plain('#1d3f8f'), -.35, .72, 0, { parent: g });
-    for (const [wz, c] of [[-.4, '#ff2a20'], [.4, '#2a5bff']]) { const m = lit(c, 3); add(box(.3, .14, .6), m, -.3, 1.6, wz, { parent: g, cast: false }); World.blink.push({ m, base: m.color.clone(), rate: 7, phase: wz > 0 ? Math.PI : 0 }); }
-    for (const q of [1, -1]) { const t = sign('경찰', '#1d3f8f', '#fff', .9, .3, 0, 0, 0); g.add(t); t.position.set(-.35, .72, q * .96); t.rotation.y = q > 0 ? 0 : Math.PI; }
+    for (const [wz, c] of [[-.4, '#ff2a20'], [.4, '#2a5bff']]) { const m = lit(c, 3); add(box(.3, .14, .6), m, -.3, 1.6, wz, { parent: g, cast: false }); g.userData.police.push(g.children.at(-1)); World.blink.push({ m, base: m.color.clone(), rate: 7, phase: wz > 0 ? Math.PI : 0 }); }
+    for (const q of [1, -1]) { const t = sign('경찰', '#1d3f8f', '#fff', .9, .3, 0, 0, 0); g.add(t); t.position.set(-.35, .72, q * .96); t.rotation.y = q > 0 ? 0 : Math.PI; g.userData.police.push(t); }
   }
   const c = Math.abs(Math.cos(ry)), n = Math.abs(Math.sin(ry)), hx = 2.2 * c + .9 * n, hz = 2.2 * n + .9 * c; solid(x - hx, x + hx, z - hz, z + hz, 1.35);
 }
 function bus(x, z, ry, color) {
-  const g = new THREE.Group(); scene.add(g); g.position.set(x, 0, z); g.rotation.y = ry;
+  const g = new THREE.Group(); scene.add(g); World.buses.push(g); g.userData.color = color; g.position.set(x, 0, z); g.rotation.y = ry;
   add(box(11, 2.7, 2.5), plain(color, { roughness: .5 }), 0, 1.75, 0, { parent: g }); add(box(10.4, .95, 2.54), M.glass, 0, 2.2, 0, { parent: g }); add(box(11.04, .2, 2.56), M.white, 0, 1.3, 0, { parent: g });
   for (const wx of [-3.6, 3.6]) add(cyl(.5, 2.6, 16), M.rubber, wx, .5, 0, { parent: g, rx: Math.PI / 2 });
 }
@@ -172,16 +173,16 @@ function buildStore() {
   // 진열대: 상품은 한 번에 그린다
   const goods = [], colors = ['#d8412f', '#f0b429', '#2f7dc4', '#3f9b57', '#e9e4d6', '#d86fa0', '#7a4bb0', '#e07b2c'];
   const shelf = (x0, x1, z0, z1) => {
-    block(x0, x1, z0, z1, .06, .2, M.metal, false); const cx = (x0 + x1) / 2; block(cx - .02, cx + .02, z0, z1, .06, 1.5, M.white, false); solid(x0, x1, z0, z1, 1.45);
-    for (const y of [.5, .85, 1.2]) block(x0 + .05, x1 - .05, z0, z1, y, y + .03, M.white, false);
+    block(x0, x1, z0, z1, .06, .2, M.metal, false); const cx = (x0 + x1) / 2, row = { cx, z0, z1, old: [] }; World.shelves.push(row); block(cx - .02, cx + .02, z0, z1, .06, 1.5, M.white, false); solid(x0, x1, z0, z1, 1.45);
+    for (const y of [.5, .85, 1.2]) row.old.push(block(x0 + .05, x1 - .05, z0, z1, y, y + .03, M.white, false));
     for (const y of [.2, .53, .88, 1.23]) for (let z = z0 + .12; z < z1 - .08; z += .15) for (const s of [-1, 1]) if (Math.random() < .74) goods.push([cx + s * rnd(.17, .3), y, z, rnd(.1, .15), rnd(.13, .25), rnd(.08, .12), colors[Math.abs(Math.floor(z * 1.4) + Math.floor(y * 9) + s) % 8]]);
   };
   shelf(6.6, 7.6, -55.5, -50); shelf(9.6, 10.6, -55.5, -50.6); shelf(12.6, 13.6, -55.5, -50.6);
-  for (let i = 0; i < 46; i++) goods.push([rnd(5, 18), .06, rnd(-57, -47.5), .14, .1, .1, colors[i % 8]]);
-  const im = new THREE.InstancedMesh(box(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: .5 }), goods.length), o = new THREE.Object3D(), c = new THREE.Color();
-  goods.forEach(([x, y, z, w, h, d, col], i) => { o.position.set(x, y + h / 2, z); o.rotation.y = rnd(-.2, .2) + (y < .1 ? rnd(6) : 0); o.scale.set(w, h, d); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.set(col)); }); im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im);
+  const stocked = goods.length; for (let i = 0; i < 46; i++) goods.push([rnd(5, 18), .06, rnd(-57, -47.5), .14, .1, .1, colors[i % 8]]);
+  const o = new THREE.Object3D(), c = new THREE.Color(), gm = new THREE.MeshStandardMaterial({ roughness: .5 });
+  for (const list of [goods.slice(0, stocked), goods.slice(stocked)]) { const im = new THREE.InstancedMesh(box(1, 1, 1), gm, list.length); World.goods ??= im; list.forEach(([x, y, z, w, h, d, col], i) => { o.position.set(x, y + h / 2, z); o.rotation.y = rnd(-.2, .2) + (y < .1 ? rnd(6) : 0); o.scale.set(w, h, d); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.set(col)); }); im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); }
   // 음료 냉장고
-  block(4.1, 4.9, -57.5, -48.5, .06, 2.3, M.dark); for (let z = -57.4; z < -48.8; z += 1.1) { const m = lit('#bfe4ff', .5); add(new THREE.PlaneGeometry(1, 1.9), new THREE.MeshBasicMaterial({ map: World.fridge ??= paint(256, 486, (g, w, h) => { g.fillStyle = '#d7ecf5'; g.fillRect(0, 0, w, h); for (let y = 0; y < 5; y++) for (let x = 0; x < 8; x++) { g.fillStyle = colors[(x * 3 + y * 5) % 8]; g.fillRect(x * 31 + 7, y * 96 + 26, 21, 62); g.fillRect(x * 31 + 12, y * 96 + 16, 11, 12); } g.fillStyle = '#9ab'; for (let y = 0; y < 5; y++) g.fillRect(0, y * 96 + 88, w, 6); }), color: '#8a8a8a' }), 4.92, 1.2, z + .5, { ry: Math.PI / 2, cast: false }); m.dispose(); }
+  block(4.1, 4.9, -57.5, -48.5, .06, 2.3, M.dark); for (let z = -57.4; z < -48.8; z += 1.1) { add(new THREE.PlaneGeometry(1, 1.9), World.fridgeM ??= new THREE.MeshBasicMaterial({ map: World.fridge ??= paint(256, 486, (g, w, h) => { g.fillStyle = '#d7ecf5'; g.fillRect(0, 0, w, h); for (let y = 0; y < 5; y++) for (let x = 0; x < 8; x++) { g.fillStyle = colors[(x * 3 + y * 5) % 8]; g.fillRect(x * 31 + 7, y * 96 + 26, 21, 62); g.fillRect(x * 31 + 12, y * 96 + 16, 11, 12); } g.fillStyle = '#9ab'; for (let y = 0; y < 5; y++) g.fillRect(0, y * 96 + 88, w, 6); }), color: '#8a8a8a' }), 4.92, 1.2, z + .5, { ry: Math.PI / 2, cast: false }); }
   // 계산대와 벽걸이 TV
   block(16.2, 17, -55.5, -50.5, .06, 1.02, plain('#2f6f4c')); block(16.1, 17.1, -55.5, -50.4, 1.02, 1.08, M.white, false); add(box(.4, .34, .36), M.dark, 16.6, 1.25, -53.6, { ry: -.3 });
   block(19.6, 19.98, -56, -50, .06, 2.2, M.dark, true); for (let i = 0; i < 90; i++) add(box(.05, .1, .07), World['c' + i % 5] ??= plain(['#eee', '#b33', '#36a', '#dca', '#474'][i % 5]), 19.58, .6 + (i % 5) * .32, -55.8 + Math.floor(i / 5) * .32, { cast: false });
@@ -295,7 +296,7 @@ function bake(root, keep = new Set()) {
   root.updateMatrixWorld(true); const own = new Set(Object.values(M)), groups = new Map(), gone = [], c = new THREE.Vector3();
   const walk = o => {
     if (keep.has(o) || !o.visible || o.isCamera) return; for (const k of [...o.children]) walk(k);
-    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry.attributes.uv) return;
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry.attributes.uv || o.geometry.attributes.color) return;
     const m = o.material, same = m.isMeshStandardMaterial && !m.map && !own.has(m) && !m.transparent, key = [same ? [m.color.getHexString(), m.roughness, m.metalness, m.side] : m.uuid, o.castShadow, o.receiveShadow]; o.geometry.computeBoundingSphere(); c.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld);
     key.push(o.geometry.boundingSphere.radius > 20 ? 'far' : [Math.floor(c.x / 30), Math.floor(c.z / 30)]); const k = key.join('|'); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(o);
   };

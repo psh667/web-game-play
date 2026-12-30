@@ -73,24 +73,31 @@ function drawZombies(dt = 0) {
 }
 
 // ----- 실사 좀비: assets/zombie.glb 를 불러오면 위의 조립 좀비 대신 쓴다 -----
-const Zed = { src: null, clips: {}, all: [], tick: 0, walk: .9, run: 3.4 };
+const Zed = { src: null, kinds: [], all: [], tick: 0, walk: .9, run: 3.4 };
 const zq = new THREE.Quaternion(), zr = new THREE.Quaternion(), zv = new THREE.Vector3(), zf = new THREE.Vector3();
-function setZed(gltf) {
-  const src = gltf.scene, b = new THREE.Box3().setFromObject(src); src.scale.multiplyScalar(1.76 / (b.max.y - b.min.y)); for (const c of gltf.animations) Zed.clips[c.name] = c; Zed.src = src;
+// 첫 번째가 기본(남자) 좀비다. share: 나올 비율, tall: 키, skin: 피부 밝기(없으면 좀비마다 다른 색을 입힌다)
+function setZed(list) {
+  for (const { gltf, share, tall, skin } of list) {
+    const src = gltf.scene, b = new THREE.Box3().setFromObject(src), k = { src, clips: {}, share, skin, unit: 1 }; src.scale.multiplyScalar(tall / (b.max.y - b.min.y)); for (const c of gltf.animations) k.clips[c.name] = c;
+    src.traverse(o => { if (o.isSkinnedMesh) { o.geometry.computeBoundingBox(); const s = o.geometry.boundingBox.getSize(zv); k.unit = 1.76 / (Zed.kinds.length ? s.y : Math.max(s.x, s.y, s.z)); } }); Zed.kinds.push(k);
+  }
+  Zed.src = Zed.kinds[0].src;
 }
+function pickZed() { let r = Math.random() * Zed.kinds.reduce((a, k) => a + k.share, 0); return Zed.kinds.find(k => (r -= k.share) < 0) ?? Zed.kinds[0]; }
 // 부위 색(빨강 윗옷, 초록 바지)에 옷감 색을 입히고, 얼굴·가슴·손에 피를 묻힌다
-function zedMaterial(base) {
-  const m = base.clone(), u = m.userData.u = { uShirt: { value: new THREE.Color() }, uPants: { value: new THREE.Color() }, uSkin: { value: new THREE.Color() }, uWear: { value: 1 }, uSeed: { value: 0 }, uHit: { value: 0 } }; m.vertexColors = false; m.metalness = 0;
+function zedMaterial(base, unit) {
+  const m = base.clone(), u = m.userData.u = { uShirt: { value: new THREE.Color() }, uPants: { value: new THREE.Color() }, uSkin: { value: new THREE.Color() }, uWear: { value: 1 }, uSeed: { value: 0 }, uUnit: { value: unit }, uDry: { value: 0 }, uHit: { value: 0 } }; m.vertexColors = false; m.metalness = 0;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 color; varying vec3 vPart; varying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = color; vBind = position * ' + Zed.unit.toFixed(6) + ';');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 color; uniform float uUnit; varying vec3 vPart; varying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = color; vBind = position * uUnit;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vPart; varying vec3 vBind; uniform vec3 uShirt, uPants, uSkin; uniform float uWear, uSeed, uHit;
+varying vec3 vPart; varying vec3 vBind; uniform vec3 uShirt, uPants, uSkin; uniform float uWear, uSeed, uDry, uHit;
 float zh(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float zn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(zh(i), zh(i + vec3(1,0,0)), f.x), mix(zh(i + vec3(0,1,0)), zh(i + vec3(1,1,0)), f.x), f.y), mix(mix(zh(i + vec3(0,0,1)), zh(i + vec3(1,0,1)), f.x), mix(zh(i + vec3(0,1,1)), zh(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 float zl = dot(diffuseColor.rgb, vec3(.35, .5, .15)), n1 = zn(vBind * 7. + uSeed), n2 = zn(vBind * 26. + uSeed * 3.);
 float cloth = uWear * smoothstep(.45, .55, vPart.r) * step(.27, n1 * .75 + n2 * .25), dirt = .55 + .6 * n1;
+diffuseColor.r -= uDry * max(0., diffuseColor.r - 1.35 * max(diffuseColor.g, diffuseColor.b));   // 원본 그림에 칠해진 새빨간 피를 말라붙은 색으로
 vec3 zc = diffuseColor.rgb * uSkin; zc = mix(zc, uShirt * (.6 + zl * 3.) * dirt, cloth); zc = mix(zc, uPants * (.55 + zl * 3.) * dirt, smoothstep(.45, .55, vPart.g));
 float gore = smoothstep(.66, .8, n1 * .6 + n2 * .4 + .2 * smoothstep(.34, 0., distance(vBind, vec3(0., 1.45, .1)))); zc = mix(zc, vec3(.075, .009, .006) * (.6 + n2), gore * .85);
 diffuseColor.rgb = mix(zc, vec3(1.2, .45, .35), uHit * .45);`)
@@ -98,13 +105,14 @@ diffuseColor.rgb = mix(zc, vec3(1.2, .45, .35), uHit * .45);`)
   };
   m.customProgramCacheKey = () => 'zed'; return m;
 }
-function newZed() {
-  const g = THREE.cloneSkinned(Zed.src), z = { g, e: null, act: null, bones: {}, mix: new THREE.AnimationMixer(g), acts: {}, wait: 0 }; const hold = new THREE.Group(); hold.add(g); z.g = hold; scene.add(hold);
-  g.traverse(o => { if (o.isSkinnedMesh) { Zed.unit ??= 1.76 / (o.geometry.boundingBox ?? (o.geometry.computeBoundingBox(), o.geometry.boundingBox)).getSize(zv).toArray().reduce((a, b) => Math.max(a, b)); z.mesh = o; o.material = zedMaterial(o.material); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; } const k = /Spine2|Ribcage|HumanHead_|Neck/.exec(o.name)?.[0]; if (k) z.bones[k] ??= o; });
-  for (const [k, c] of Object.entries(Zed.clips)) { const a = z.acts[k] = z.mix.clipAction(c); if (/Falling|Attack/.test(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } } Zed.all.push(z); return z;
+function newZed(kind) {
+  const g = THREE.cloneSkinned(kind.src), z = { g, kind, e: null, act: null, bones: {}, mix: new THREE.AnimationMixer(g), acts: {}, wait: 0 }; const hold = new THREE.Group(); hold.add(g); z.g = hold; scene.add(hold);
+  g.traverse(o => { if (o.isSkinnedMesh) { z.mesh = o; o.material = zedMaterial(o.material, kind.unit); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; } const k = /Spine2|Ribcage|HumanHead_|Neck/.exec(o.name)?.[0]; if (k) z.bones[k] ??= o; });
+  for (const [k, c] of Object.entries(kind.clips)) { const a = z.acts[k] = z.mix.clipAction(c); if (/Falling|Attack/.test(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } } Zed.all.push(z); return z;
 }
-function wearZed(z, e) {
-  z.e = e; e.z3 = z; e.shape ??= { wear: Math.random() < .78 ? 1 : 0, seed: rnd(40), walk: Math.random() < .5 ? 'Walk_InPlace' : 'Walk1_InPlace', wide: rnd(.93, 1.1) }; const u = z.mesh.material.userData.u; u.uShirt.value.copy(e.shirt); u.uPants.value.copy(e.pants).multiplyScalar(1.5); u.uSkin.value.setRGB(2.1, 2.1, 1.95).lerp(zc3.copy(e.skin).multiplyScalar(5), .5); u.uWear.value = e.shape.wear || e.id ? 1 : 0; u.uSeed.value = e.shape.seed;
+function wearZed(e) {
+  e.kind ??= e.id ? Zed.kinds[0] : pickZed(); const z = Zed.all.find(z => !z.e && z.kind === e.kind) ?? newZed(e.kind);
+  z.e = e; e.z3 = z; e.shape ??= { wear: Math.random() < .78 ? 1 : 0, seed: rnd(40), walk: Math.random() < .5 ? 'Walk_InPlace' : 'Walk1_InPlace', wide: rnd(.93, 1.1) }; const u = z.mesh.material.userData.u; u.uShirt.value.copy(e.shirt); u.uPants.value.copy(e.pants).multiplyScalar(1.5); u.uSkin.value.setRGB(2.1, 2.1, 1.95).lerp(zc3.copy(e.skin).multiplyScalar(5), .5); if (e.kind.skin) { u.uSkin.value.setScalar(e.kind.skin * (.85 + e.shape.seed % 1 * .3)); u.uDry.value = .72; } u.uWear.value = e.shape.wear || e.id ? 1 : 0; u.uSeed.value = e.shape.seed;
   z.mix.stopAllAction(); z.act = null; z.g.scale.set(e.scale * e.shape.wide, e.scale, e.scale * e.shape.wide); z.g.visible = true;
 }
 const zc3 = new THREE.Color();
@@ -114,7 +122,7 @@ function drawZeds(dt) {
   Zed.tick++; for (const z of Zed.all) if (z.e && !zombies.includes(z.e)) { z.e.z3 = null; z.e = null; z.g.visible = false; }
   camera.getWorldDirection(zf); let i = 0;
   for (const e of zombies) {
-    i++; if (!e.z3) wearZed(Zed.all.find(z => !z.e) ?? newZed(), e); const z = e.z3, dx = e.x - camera.position.x, dz = e.z - camera.position.z, d = Math.hypot(dx, dz), sink = Math.max(0, e.dead - 7) * .12;
+    i++; if (!e.z3) wearZed(e); const z = e.z3, dx = e.x - camera.position.x, dz = e.z - camera.position.z, d = Math.hypot(dx, dz), sink = Math.max(0, e.dead - 7) * .12;
     e.v = lerp(e.v ?? 0, dt > 0 ? Math.min(4, Math.hypot(e.x - (e.px ?? e.x), e.z - (e.pz ?? e.z)) / dt) : e.v ?? 0, .15); if (dt > 0) { e.px = e.x; e.pz = e.z; }
     z.g.position.set(e.x, -sink, e.z); z.g.rotation.y = e.yaw; z.mesh.castShadow = d < (isTouch ? 14 : 30); z.mesh.material.userData.u.uHit.value = e.flash;
     if (e.dead) playZed(z, e.fall > 0 ? 'FallingBack' : 'FallingForward', .08, 1.35); else if (e.atk > 0) { playZed(z, 'Attack', .1, 1.75, e.atk > (e.at0 ?? 0)); } else if (e.state === 'idle' || e.stun > 0 || e.v < .15) playZed(z, 'Idle', .22, 1); else if (e.v > Zed.walk * 2.1) playZed(z, 'Run_InPlace', .25, clamp(e.v / Zed.run, .6, 1.5)); else playZed(z, e.shape.walk, .25, clamp(e.v / Zed.walk, .5, 2)); e.at0 = e.atk;
@@ -137,8 +145,28 @@ function buildMansik() {
   Mansik.arms = [-1, 1].map(q => { const u = new THREE.Group(); u.position.set(q * .24, .45, 0); Mansik.body.add(u); add(G.upper, sh, 0, 0, 0, { parent: u }).scale.set(1.25, 1, 1.25); const f = new THREE.Group(); f.position.y = -.29; u.add(f); add(G.fore, sk, 0, 0, 0, { parent: f }).scale.set(1.2, 1, 1.2); add(shade(handG.clone(), clean), sk, 0, -.255, 0, { parent: f }); return { u, f, q }; });
   add(G.hips, pt, 0, .88, 0, { parent: g }).scale.set(1.25, 1, 1.35); for (const q of [-1, 1]) { add(G.thigh, pt, q * .1, .88, 0, { parent: g }).scale.set(1.15, 1, 1.15); add(G.shin, pt, q * .1, .43, 0, { parent: g }); add(G.shoe, M2('#554'), q * .1, .06, 0, { parent: g }); }
 }
+// 실사 만식: 팔은 세계 방향으로 겨누고, 몸통과 머리는 꺾는다
+function setMansik(gltf) {
+  const m = Mansik, g = m.g, o = gltf.scene, R = m.rig = { bones: {}, rest: [] }; g.clear(); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.add(o); g.updateMatrixWorld(true);
+  o.traverse(n => { if (n.isSkinnedMesh) { n.frustumCulled = false; n.castShadow = n.receiveShadow = true; n.material.roughness = .75; } if (n.isBone) R.bones[n.name.replace(/_\d+$/, '')] ??= n; }); const B = R.bones, at = b => b.getWorldPosition(new THREE.Vector3());
+  const k = 1.66 / ((at(B.Head).y - at(B.L_Foot).y) * 1.31); o.scale.multiplyScalar(k); g.updateMatrixWorld(true); o.position.y -= at(B.L_Foot).y - .1; g.updateMatrixWorld(true);
+  for (const [s, q] of [['R', 1], ['L', -1]]) for (let f = 1; f < 5; f++) for (let j = 0; j < 3; j++) { const b = B[`${s}_Finger${f}${j}`]; if (b) { bend(b, new THREE.Vector3(0, 0, 1), q * (.22 + f * .05)); b.updateMatrixWorld(true); } }
+  const specs = new THREE.Group(); for (const q of [-1, 1]) { const r = add(new THREE.TorusGeometry(2.7, .3, 8, 24), M.dark, q * 3.3, 0, 0, { parent: specs, cast: false }); r.scale.y = .8; add(box(.3, .3, 12), M.dark, q * 6.5, .6, -5.8, { parent: specs, cast: false, ry: q * .06 }); } add(box(1.6, .3, .3), M.dark, 0, .5, 0, { parent: specs, cast: false }); B.Head.add(specs); specs.position.set(0, 11.5, 15.3);
+  const tag = sign('점장 오만식', '#fff', '#1f7a4a', .12, .042, 0, 0, 0); g.add(tag); tag.position.set(.09, 1.25, .175); g.updateMatrixWorld(true); B.Spine02.attach(tag);
+  for (const b of Object.values(B)) R.rest.push([b, b.quaternion.clone()]);
+}
+const ma = new THREE.Vector3(), mb = new THREE.Vector3(), mw = new THREE.Vector3(), mq = new THREE.Quaternion();
+function aimBone(b, child, x, y, z) { child.getWorldPosition(ma).sub(b.getWorldPosition(mb)).normalize(); mw.set(x, y, z).normalize().applyQuaternion(Mansik.g.quaternion); zr.setFromUnitVectors(ma, mw); b.parent.getWorldQuaternion(mq); b.quaternion.premultiply(mq.clone().invert().multiply(zr).multiply(mq)); b.updateMatrixWorld(true); }
+function poseMansik(t, crank, p) {
+  const m = Mansik, B = m.rig.bones; if (Math.hypot(p.x - m.x, p.z - m.z) > 26) return; for (const [b, q] of m.rig.rest) b.quaternion.copy(q); m.g.updateMatrixWorld(true); const right = mw.clone().set(1, 0, 0).applyQuaternion(m.g.quaternion), up = right.clone().set(0, 1, 0), w = t * 7, turn = (b, a, k) => { bend(b, a, k); b.updateMatrixWorld(true); };
+  turn(B.Waist, right, crank ? .2 + Math.sin(w) * .07 : .03 + Math.sin(t * 1.4) * .012); turn(B.Head, up, crank ? Math.sin(t * .9) * .5 : Math.sin(t * .7) * .06); turn(B.Head, right, m.talk ? Math.sin(t * 9) * .04 : 0); if (B.JawRoot && m.talk) turn(B.JawRoot, right, .03 + Math.abs(Math.sin(t * 13)) * .11);
+  for (const [s, q] of [['L', 1], ['R', -1]]) {
+    const U = B[s + '_Upperarm'], F = B[s + '_Forearm'], H = B[s + '_Hand'], a = Math.sin(w + (q > 0 ? 0 : 1.2)), c = Math.cos(w + (q > 0 ? 0 : 1.2));
+    if (crank) { aimBone(U, F, q * .3, -.75 + a * .2, .7); aimBone(F, H, q * -.25, .05 + a * .3, 1 + c * .15); } else if (m.talk && q < 0) { aimBone(U, F, -.35, -1, .3); aimBone(F, H, .1, .35 + Math.sin(t * 5) * .3, .9); } else { aimBone(U, F, q * .22, -1, .02); aimBone(F, H, q * .06, -1, .22 + Math.sin(t * 1.3 + q) * .02); }
+  }
+}
 function drawMansik(t, dt, p) {
-  const m = Mansik; m.g.position.set(m.x, .06, m.z); const want = m.pose === 'crank' ? m.crankYaw : Math.atan2(p.x - m.x, p.z - m.z); m.yaw = angleTo(m.yaw, want, 1 - Math.exp(-5 * dt)); m.g.rotation.y = m.yaw;
+  const m = Mansik; m.g.position.set(m.x, .06, m.z); const want = m.pose === 'crank' ? m.crankYaw : Math.atan2(p.x - m.x, p.z - m.z); m.yaw = angleTo(m.yaw, want, 1 - Math.exp(-5 * dt)); m.g.rotation.y = m.yaw; if (m.rig) return poseMansik(t, m.pose === 'crank', p);
   const c = m.pose === 'crank', w = t * 7; m.body.rotation.x = c ? .22 + Math.sin(w) * .08 : .05 + Math.sin(t * 1.4) * .012; m.head.rotation.set(m.talk ? Math.sin(t * 9) * .05 : 0, c ? Math.sin(t * .9) * .5 : 0, Math.sin(t * 1.1) * .03);
   m.mouth.scale.set(1.3, m.talk ? .4 + Math.abs(Math.sin(t * 13)) * .9 : .25, .6);
   for (const { u, f, q } of m.arms) { u.rotation.set(c ? -1.15 + Math.sin(w + q) * .3 : m.talk && q > 0 ? -.75 + Math.sin(t * 5) * .22 : -.12, 0, q * (c ? -.18 : .16)); f.rotation.x = c ? -.5 + Math.cos(w + q) * .25 : m.talk && q > 0 ? -1.0 : -.35; }
