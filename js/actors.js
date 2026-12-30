@@ -86,12 +86,22 @@ function setZed(list) {
 function pickZed() { let r = Math.random() * Zed.kinds.reduce((a, k) => a + k.share, 0); return Zed.kinds.find(k => (r -= k.share) < 0) ?? Zed.kinds[0]; }
 // 부위 색(빨강 윗옷, 초록 바지)에 옷감 색을 입히고, 얼굴·가슴·손에 피를 묻힌다
 function zedMaterial(base, unit) {
-  const m = base.clone(), u = m.userData.u = { uShirt: { value: new THREE.Color() }, uPants: { value: new THREE.Color() }, uSkin: { value: new THREE.Color() }, uWear: { value: 1 }, uSeed: { value: 0 }, uUnit: { value: unit }, uDry: { value: 0 }, uHit: { value: 0 } }; m.vertexColors = false; m.metalness = 0;
+  const m = base.clone(), u = m.userData.u = { uShirt: { value: new THREE.Color() }, uPants: { value: new THREE.Color() }, uSkin: { value: new THREE.Color() }, uWear: { value: 1 }, uSeed: { value: 0 }, uUnit: { value: unit }, uDry: { value: 0 }, uHit: { value: 0 }, uOff: { value: 0 }, uNeck: { value: new THREE.Vector3() }, uWound: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uCave: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } }; m.vertexColors = false; m.metalness = 0;
+  bindZed(m, u); return m;
+}
+// uWound: 상처 자리와 크기, uCave: 파이는 방향과 깊이, uOff: 머리가 떨어져 나간 몸
+function bindZed(m, u) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 color; uniform float uUnit; varying vec3 vPart; varying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = color; vBind = position * uUnit;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 color; attribute float aHead; uniform float uUnit, uOff; uniform vec3 uNeck; uniform vec4 uWound[6], uCave[6]; varying vec3 vPart; varying vec3 vBind; varying float vStump;')
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+vBind = position * uUnit; vStump = uOff * step(.5, aHead); vec3 cave = vec3(0.);
+for (int i = 0; i < 6; i++) { if (uWound[i].w <= 0.) continue; vec3 q = vBind - uWound[i].xyz; float k = clamp(1. - length(q) / (uWound[i].w * 1.15), 0., 1.); cave += uCave[i].xyz * uCave[i].w * k * k * (3. - 2. * k); objectNormal = normalize(objectNormal - normalize(q + 1e-5) * k * (1. - k) * uCave[i].w / uWound[i].w * 5.); }
+if (vStump > .5) objectNormal = normalize(vec3(position.x - uNeck.x, 6. / uUnit * .01, position.z - uNeck.z));`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+vPart = color; transformed += cave / uUnit; if (vStump > .5) { vec3 q = position - uNeck; float f = fract(sin(dot(floor(position * uUnit * 60.), vec3(12.9, 78.2, 37.7))) * 4375.5); transformed = uNeck + vec3(q.x * .5, (f * .045 - .012) / uUnit, q.z * .5); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vPart; varying vec3 vBind; uniform vec3 uShirt, uPants, uSkin; uniform float uWear, uSeed, uDry, uHit;
+varying vec3 vPart; varying vec3 vBind; varying float vStump; uniform vec4 uWound[6], uCave[6]; uniform vec3 uShirt, uPants, uSkin; uniform float uWear, uSeed, uDry, uHit;
 float zh(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float zn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(zh(i), zh(i + vec3(1,0,0)), f.x), mix(zh(i + vec3(0,1,0)), zh(i + vec3(1,1,0)), f.x), f.y), mix(mix(zh(i + vec3(0,0,1)), zh(i + vec3(1,0,1)), f.x), mix(zh(i + vec3(0,1,1)), zh(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -100,19 +110,25 @@ float cloth = uWear * smoothstep(.45, .55, vPart.r) * step(.27, n1 * .75 + n2 * 
 diffuseColor.r -= uDry * max(0., diffuseColor.r - 1.35 * max(diffuseColor.g, diffuseColor.b));   // 원본 그림에 칠해진 새빨간 피를 말라붙은 색으로
 vec3 zc = diffuseColor.rgb * uSkin; zc = mix(zc, uShirt * (.6 + zl * 3.) * dirt, cloth); zc = mix(zc, uPants * (.55 + zl * 3.) * dirt, smoothstep(.45, .55, vPart.g));
 float gore = smoothstep(.66, .8, n1 * .6 + n2 * .4 + .2 * smoothstep(.34, 0., distance(vBind, vec3(0., 1.45, .1)))); zc = mix(zc, vec3(.075, .009, .006) * (.6 + n2), gore * .85);
-diffuseColor.rgb = mix(zc, vec3(1.2, .45, .35), uHit * .45);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(max(roughnessFactor, .62), .95, cloth); roughnessFactor = mix(roughnessFactor, .28, gore * .8);');
+float raw = vStump, deep = 0.; for (int i = 0; i < 6; i++) { if (uWound[i].w <= 0.) continue; float q = distance(vBind, uWound[i].xyz) / uWound[i].w + (n2 - .5) * .7 + (n1 - .5) * .5; raw = max(raw, smoothstep(.84, .7, q)); deep = max(deep, smoothstep(.55, .1, q)); zc = mix(zc, vec3(.09, .006, .005), .7 * smoothstep(1.4, .8, q)); }
+#ifdef DOUBLE_SIDED
+if (!gl_FrontFacing) raw = 1.;
+#endif
+float n3 = zn(vBind * 85. + uSeed), fat = smoothstep(.62, .78, n3) * (1. - deep); vec3 meat = mix(vec3(.26, .018, .014), vec3(.07, .003, .004), clamp(n2 * .7 + deep * .75, 0., 1.)); meat = mix(meat, vec3(.42, .2, .11), fat * .6); meat = mix(meat, vec3(.5, .4, .28), smoothstep(.76, .86, n2 * .5 + n3 * .5 + deep * .12) * .7);
+zc = mix(zc, meat * .62, raw);
+diffuseColor.rgb = mix(zc, vec3(1., .3, .22), uHit * .12);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(max(roughnessFactor, .62), .95, cloth); roughnessFactor = mix(roughnessFactor, .28, gore * .8); roughnessFactor = mix(roughnessFactor, .2, raw);');
   };
-  m.customProgramCacheKey = () => 'zed'; return m;
+  m.customProgramCacheKey = () => 'zed2';
 }
 function newZed(kind) {
   const g = THREE.cloneSkinned(kind.src), z = { g, kind, e: null, act: null, bones: {}, mix: new THREE.AnimationMixer(g), acts: {}, wait: 0 }; const hold = new THREE.Group(); hold.add(g); z.g = hold; scene.add(hold);
-  g.traverse(o => { if (o.isSkinnedMesh) { z.mesh = o; o.material = zedMaterial(o.material, kind.unit); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; } const k = /Spine2|Ribcage|HumanHead_|Neck/.exec(o.name)?.[0]; if (k) z.bones[k] ??= o; });
+  g.traverse(o => { if (o.isSkinnedMesh) { z.mesh = o; o.material = zedMaterial(o.material, kind.unit); anatomy(kind, o); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; } const k = /Spine2|Ribcage|HumanHead_|Neck/.exec(o.name)?.[0]; if (k) z.bones[k] ??= o; });
   for (const [k, c] of Object.entries(kind.clips)) { const a = z.acts[k] = z.mix.clipAction(c); if (/Falling|Attack/.test(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } } Zed.all.push(z); return z;
 }
 function wearZed(e) {
   e.kind ??= e.id ? Zed.kinds[0] : pickZed(); const z = Zed.all.find(z => !z.e && z.kind === e.kind) ?? newZed(e.kind);
-  z.e = e; e.z3 = z; e.shape ??= { wear: Math.random() < .78 ? 1 : 0, seed: rnd(40), walk: Math.random() < .5 ? 'Walk_InPlace' : 'Walk1_InPlace', wide: rnd(.93, 1.1) }; const u = z.mesh.material.userData.u; u.uShirt.value.copy(e.shirt); u.uPants.value.copy(e.pants).multiplyScalar(1.5); u.uSkin.value.setRGB(2.1, 2.1, 1.95).lerp(zc3.copy(e.skin).multiplyScalar(5), .5); if (e.kind.skin) { u.uSkin.value.setScalar(e.kind.skin * (.85 + e.shape.seed % 1 * .3)); u.uDry.value = .72; } u.uWear.value = e.shape.wear || e.id ? 1 : 0; u.uSeed.value = e.shape.seed;
+  z.e = e; e.z3 = z; e.shape ??= { wear: Math.random() < .78 ? 1 : 0, seed: rnd(40), walk: Math.random() < .5 ? 'Walk_InPlace' : 'Walk1_InPlace', wide: rnd(.93, 1.1) }; const u = z.mesh.material.userData.u; u.uShirt.value.copy(e.shirt); u.uPants.value.copy(e.pants).multiplyScalar(1.5); u.uSkin.value.setRGB(2.1, 2.1, 1.95).lerp(zc3.copy(e.skin).multiplyScalar(5), .5); if (e.kind.skin) { u.uSkin.value.setScalar(e.kind.skin * (.85 + e.shape.seed % 1 * .3)); u.uDry.value = .72; } u.uWear.value = e.shape.wear || e.id ? 1 : 0; u.uSeed.value = e.shape.seed; dressWounds(e);
   z.mix.stopAllAction(); z.act = null; z.g.scale.set(e.scale * e.shape.wide, e.scale, e.scale * e.shape.wide); z.g.visible = true;
 }
 const zc3 = new THREE.Color();
@@ -239,6 +255,43 @@ function buildView() {
   v.flash = star(); v.gun.add(v.flash); v.flash.position.set(0, .04, -.27); v.flash.scale.setScalar(.34);
   v.star = star(); v.star.material.depthTest = false; v.star.visible = false; scene.add(v.star);
 }
+// 실사 권총과 장갑 낀 팔: 권총 동작은 모델에 든 동작을 쓰고, 방망이와 손전등은 같은 팔을 뼈로 쥐게 한다
+const RIG = { K: .0094, fire: [0, 9], reload: [9, 64], reloadEmpty: [65, 130], wield: [146, 177], idle: [179, 204], melee: [205, 224], fireLast: [225, 233.9] };
+function setGun(gltf) {
+  const v = View, o = gltf.scene, K = RIG.K, find = (r, n) => r.getObjectByName(n), dress = r => r.traverse(k => { if (k.isMesh) { k.frustumCulled = false; k.castShadow = false; k.receiveShadow = true; } });
+  o.traverse(k => { if (k.isMesh) { const m = k.material; m.envMapIntensity = 1.3; m.color.setScalar(m.name === 'gun' ? 1.9 : 2.3); } });
+  const mix = new THREE.AnimationMixer(o), act = mix.clipAction(gltf.animations[0]); act.setLoop(THREE.LoopOnce); act.clampWhenFinished = true; act.play(); mix.setTime(0);
+  // 바닥에 놓인 권총
+  const it = World.items.pistol, lie = find(o, 'BPpistol').clone(true); it.clear(); lie.position.set(0, -.07, 0); lie.rotation.set(0, Math.PI, 0); lie.scale.setScalar(K); lie.traverse(k => { if (k.isMesh) k.castShadow = true; }); it.add(lie); it.position.y = .035;
+  // 방망이와 손전등을 쥔 팔
+  const h = THREE.cloneSkinned(o), B = {}; find(h, 'BPpistol').removeFromParent(); h.traverse(k => { if (k.isBone) B[k.name] = k; }); const H = new THREE.Group(); H.add(h); H.scale.setScalar(K); dress(H); v.g.add(H);
+  for (const [f, src] of [['point', 'middle'], ['middle', 'middle'], ['ring', 'ring'], ['pink', 'pink'], ['thumb', 'thumb']]) for (let i = 1; i < 4; i++) { const q = B[`R_${src}${i}`].quaternion.clone(); B[`R_${f}${i}`].quaternion.copy(q); B[`L_${f}${i}`].quaternion.set(q.x, -q.y, -q.z, q.w); }
+  { const q = B.R_palm.quaternion; B.L_palm.quaternion.set(q.x, -q.y, -q.z, q.w); }
+  const g = new THREE.Group(); g.add(o); o.rotation.y = Math.PI; o.scale.setScalar(K); dress(g); v.g.add(g); find(o, 'BPpistol').add(v.flash); v.flash.position.set(0, 7.4, 19); v.flash.scale.setScalar(.34 / K);
+  v.rig = { g, o, mix, H, B, clip: null, t: 0, len: 1, idle: 0, mag: find(o, 'clip') }; for (const k of [v.R, v.L]) k.g.visible = k.arm.visible = false; v.gun.visible = false;
+}
+function playGun(name, sec) { const r = View.rig; if (r) { r.clip = RIG[name]; r.name = name; r.t = 0; r.len = sec; } }
+const aW = new THREE.Vector3(), aA = new THREE.Vector3(), aX = new THREE.Vector3(), aY = new THREE.Vector3(), aQ = new THREE.Quaternion(), aE = new THREE.Quaternion(), aM = new THREE.Matrix4();
+// placeHand 와 같은 약속으로 실사 팔을 놓는다. 손목은 손잡이에서 뒤로 물러나 있고 팔은 팔꿈치 쪽으로 곧게 뻗는다
+function placeArm(s, side, P, D, ex, ey, ez, show) {
+  const B = View.rig.B, K = RIG.K, arm = B[s + '_arm'], el = B[s + '_elbow'], wr = B[s + '_wrist']; if (!show) { arm.position.set(0, -400, 0); return; }
+  hE.set(ex, ey, ez).sub(P).addScaledVector(D, -hD.set(ex, ey, ez).sub(P).dot(D)); if (hE.lengthSq() < 1e-5) hE.set(0, 0, 1); hE.normalize(); hX.crossVectors(D, hE).normalize(); aQ.setFromRotationMatrix(aM.makeBasis(hX, D, hE));
+  aW.copy(P).addScaledVector(hX, View.gripX * side).addScaledVector(hE, View.gripZ).addScaledVector(D, View.gripY); aA.set(ex, ey, ez).sub(aW).normalize(); aY.copy(D).addScaledVector(aA, -D.dot(aA)).normalize(); if (aY.lengthSq() < .5) aY.copy(hX); aX.crossVectors(aY, aA); aE.setFromRotationMatrix(aM.makeBasis(aX, aY, aA));
+  arm.quaternion.copy(aE); arm.position.copy(aW).divideScalar(K).addScaledVector(aA, 122.11); el.position.set(0, 0, -90); el.quaternion.identity(); wr.position.set(0, 0, -32.11); wr.quaternion.copy(aE).invert().multiply(aQ);
+}
+View.gripX = .03; View.gripY = .03; View.gripZ = .085;
+function drawRig(dt, p, ws, bx, by, low, gun, bat) {
+  const v = View, r = v.rig; r.g.visible = gun; if (gun) {
+    if (v.raise < (r.raise ?? 1) - .3) playGun('wield', .7); let f; const rel = p.reload > 0;
+    if (rel) { const [a, b] = RIG[p.reloadEmpty ? 'reloadEmpty' : 'reload']; f = lerp(a, b, 1 - p.reload / p.reloadLen); r.clip = null; }
+    else if (r.clip) { r.t += dt; const k = Math.min(1, r.t / r.len); f = lerp(r.clip[0], r.clip[1], k); if (k >= 1) r.clip = null; }
+    else if (p.mag === 0) f = RIG.fireLast[1]; else { r.idle = (r.idle + dt * 12) % 50; f = RIG.idle[0] + (r.idle < 25 ? r.idle : 50 - r.idle); }
+    r.mix.setTime(f / 30); const run = p.speed > 4 && !rel ? 1 : 0; r.run = damp(r.run ?? 0, run, 8, dt);
+    r.g.position.set(v.gunX * ws + bx + v.sway.x, v.gunY + by + v.sway.y - low * .1 - r.run * .05, v.gunZ + v.kick * .03); r.g.rotation.set(-r.run * .3 + v.sway.y * .6, v.sway.x * .8 + r.run * .22, v.sway.x * .5); v.flash.material.opacity = v.kick > .72 ? 1 : 0;
+  }
+  r.raise = v.raise; r.H.visible = gun || bat || v.lamp > .02;
+}
+View.gunX = .085; View.gunY = -.215; View.gunZ = -.11;
 const hP = new THREE.Vector3(), hD = new THREE.Vector3(), hE = new THREE.Vector3(), hX = new THREE.Vector3(), hM = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), lP = new THREE.Vector3(), lD = new THREE.Vector3(), bP = new THREE.Vector3(), bD = new THREE.Vector3(), tP = new THREE.Vector3(), tD = new THREE.Vector3();
 // 손을 P 에서 D 방향 손잡이를 쥐게 놓고, 손목이 팔꿈치 쪽을 보게 돌린 뒤 소매를 잇는다
 function placeHand(h, P, D, ex, ey, ez) {
@@ -262,8 +315,8 @@ function drawView(dt, p) {
   const v = View, run = p.speed > 4, m = Math.min(1, p.speed / 3.2), bat = p.weapon === 'bat', gun = p.weapon === 'pistol'; v.kick = damp(v.kick, 0, 14, dt); v.swing = Math.min(1, v.swing + dt / SWING_SEC); v.shove = Math.min(1, v.shove + dt / .4); v.raise = damp(v.raise, p.weapon ? 1 : 0, 9, dt); v.hit = Math.max(0, v.hit - dt * 5);
   v.sway.x = damp(v.sway.x, clamp(-p.lookDX * 1.3, -.09, .09), 9, dt); v.sway.y = damp(v.sway.y, clamp(p.lookDY * 1.3, -.07, .07), 9, dt);
   // 좁은 세로 화면에서는 손을 가운데로 모은다
-  const ws = clamp(Math.tan(camera.fov * Math.PI / 360) * camera.aspect / .95, .56, 1), bx = Math.sin(p.bob) * .014 * m, by = -Math.abs(Math.cos(p.bob)) * .016 * m, sh = Math.sin(v.shove * Math.PI), rl = p.reload > 0 ? Math.sin((1 - p.reload / 1.25) * Math.PI) : 0, low = 1 - v.raise, s = SWINGS[v.kind], t = v.swing;
-  v.bat.visible = bat; v.gun.visible = gun; v.R.g.visible = v.R.arm.visible = !!p.weapon; const busy = (bat && (t < .8 || v.shove < .9)) || (gun && rl > 0); v.grip = damp(v.grip, busy ? 1 : 0, busy ? 30 : 9, dt); v.lamp = damp(v.lamp, talkHold && step === 'room' ? 0 : 1, 6, dt);
+  const ws = clamp(Math.tan(camera.fov * Math.PI / 360) * camera.aspect / .95, .56, 1), bx = Math.sin(p.bob) * .014 * m, by = -Math.abs(Math.cos(p.bob)) * .016 * m, sh = Math.sin(v.shove * Math.PI), rl = p.reload > 0 ? Math.sin((1 - p.reload / p.reloadLen) * Math.PI) : 0, low = 1 - v.raise, s = SWINGS[v.kind], t = v.swing;
+  v.bat.visible = bat; v.gun.visible = gun && !v.rig; if (!v.rig) v.R.g.visible = v.R.arm.visible = !!p.weapon; else drawRig(dt, p, ws, bx, by, low, gun, bat); const busy = (bat && (t < .8 || v.shove < .9)) || (gun && rl > 0); v.grip = damp(v.grip, busy ? 1 : 0, busy ? 30 : 9, dt); v.lamp = damp(v.lamp, talkHold && step === 'room' ? 0 : 1, 6, dt);
   // 왼손: 평소에는 손전등
   lP.set(-.36 * ws - bx * .8 + v.sway.x, -.33 + by * 1.2 + v.sway.y - (1 - v.lamp) * .7 - (run ? .05 : 0), -.62); lD.set(.1 + Math.sin(p.bob) * .03 * m, .13 - (run ? .12 : 0), -1).normalize(); v.torch.position.copy(lP).addScaledVector(lD, .055); v.torch.position.y -= v.grip * .75; v.torch.position.x -= v.grip * .15; v.torch.quaternion.setFromUnitVectors(UP, lD); v.torch.visible = v.grip < .95; v.beam.material.opacity = .13 * (1 - v.grip);
   Light.torch.position.set(-.13 * ws, -.12, -.52); Light.torch.target.position.set(Math.sin(p.bob) * .12 * m, -.05 - v.grip * .7 + by * 4, -6);
@@ -271,14 +324,16 @@ function drawView(dt, p) {
     bP.set(.3 * ws, -.37, -.66); bD.set(.2, .93, -.3);
     if (t < 1) { if (t < W0) { swingPose(s, 0, tP, tD); const k = smooth(t / W0); tP.x *= ws; bP.lerp(tP, k); bD.lerp(tD, k); } else { swingPose(s, strike(t), tP, tD); tP.x *= ws; const k = 1 - smooth((t - .68) / .32); bP.lerp(tP, k); bD.lerp(tD, k); } }
     bP.x += bx + v.sway.x - sh * .12; bP.y += by + v.sway.y - low * .6; bP.z -= sh * .22; bD.lerp(tD.set(-.96, .22, -.1), sh * .85).normalize();
-    v.bat.position.copy(bP); v.bat.quaternion.setFromUnitVectors(UP, bD); v.R.mesh.geometry = v.fist; placeHand(v.R, hP.copy(bP).addScaledVector(bD, -.03), bD, .46 * ws, -.85, -.02);
+    v.bat.position.copy(bP); v.bat.quaternion.setFromUnitVectors(UP, bD); hP.copy(bP).addScaledVector(bD, -.03); if (v.rig) placeArm('R', 1, hP, bD, .46 * ws, -.85, -.02, true); else { v.R.mesh.geometry = v.fist; placeHand(v.R, hP, bD, .46 * ws, -.85, -.02); }
     lP.lerp(hP.copy(bP).addScaledVector(bD, .085 + sh * .12), v.grip); lD.lerp(bD, v.grip).normalize();
+  } else if (gun && v.rig) { lP.y -= v.grip * .6; lP.z += v.grip * .1;
   } else if (gun) {
     v.gun.position.set(.2 * ws + bx + v.sway.x - sh * .12, -.235 + by + v.sway.y - low * .5 - rl * .1 - (run ? .06 : 0), -.56 + v.kick * .09 - sh * .2); v.gun.rotation.set(v.kick * .24 + rl * .5 - (run ? .35 : 0), .035 + rl * .35 + (run ? .3 : 0), rl * .4 + sh * .9); v.gun.updateMatrix();
     v.gunModel.userData.slide.position.z = -.05 + (p.mag === 0 && !p.reload ? .05 : v.kick * .055); v.flash.material.opacity = v.kick > .72 ? 1 : 0; v.R.mesh.geometry = v.trigger; bD.set(0, .96, -.27).transformDirection(v.gun.matrix); placeHand(v.R, hP.set(0, -.082, .05).applyMatrix4(v.gun.matrix), bD, .42 * ws, -.8, .1);
     lP.lerp(hP.set(-.004, -.15 - rl * .12, .062).applyMatrix4(v.gun.matrix), v.grip); lD.lerp(bD, v.grip).normalize();
   }
-  placeHand(v.L, lP, lD, -.5 * ws, -.85, -.05); drawTrail(s, bat ? t : 1, ws);
+  if (v.rig) { if (!bat) placeArm('R', 1, lP, lD, 0, 0, 0, false); placeArm('L', -1, lP, lD, -.5 * ws, -.85, -.05, !(gun && v.grip > .9)); } else placeHand(v.L, lP, lD, -.5 * ws, -.85, -.05);
+  drawTrail(s, bat ? t : 1, ws);
   const st = v.star; if (st.visible) { st.userData.t += dt; const k = st.userData.t / .16; st.visible = k < 1; st.scale.setScalar(.35 + k * .75); st.material.opacity = (1 - k) * (1 - k); }
   for (const a of ['x', 'y', 'z']) v.punch[a] = damp(v.punch[a], 0, 11, dt);
 }

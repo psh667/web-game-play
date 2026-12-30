@@ -39,7 +39,8 @@ const Assets = { sky: false, props: {} };
       for (const n of [...g.scene.children]) { Assets.props[n.name.replace('prop_', '')] = n; n.traverse(o => { o.castShadow = o.receiveShadow = true; }); }
       placeProps(Assets.props);
     }),
-    glb('things').then(g => { const T = {}; for (const n of g.scene.children) T[n.name.replace('thing_', '')] = n; placeThings(T); }), glb('mansik').then(setMansik),
+    glb('things').then(g => { const T = {}; for (const n of g.scene.children) T[n.name.replace('thing_', '')] = n; placeThings(T); }), glb('mansik').then(setMansik), glb('gun').then(setGun),
+    fetch('assets/voice.mp3').then(r => { if (!r.ok) throw Error('voice'); return r.arrayBuffer(); }).then(b => { Sound.raw = b; if (Sound.ctx) Sound.unlock(); }),
     get('fridge', true).then(t => { World.fridgeM.map = t; World.fridgeM.color.set('#b9c4c9'); World.fridgeM.needsUpdate = true; }),
     Promise.allSettled([glb('zombie'), glb('zombie-woman'), glb('zombie-cop')]).then(r => { const o = [{ share: 5, tall: 1.76 }, { share: 3.4, tall: 1.66, skin: 1.25 }, { share: 1.2, tall: 1.82, skin: 1.3 }]; r.forEach((x, i) => { o[i].gltf = x.value; if (!x.value) console.warn('좀비 자료를 불러오지 못했습니다', i); }); if (!r[0].value) throw r[0].reason; setZed(o.filter(x => x.gltf)); }),
   ];

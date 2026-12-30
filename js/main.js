@@ -52,7 +52,7 @@ const setGoal = (text, x, z, y = 1.2, label = '') => { goal = { text, x, y, z, l
 
 // ----- 진행 단계를 처음 상태로 맞춘다 -----
 function begin(cp) {
-  step = checkpoint = cp; saved.set('cp', cp); const i = STEPS.indexOf(cp); zombies = []; timers = []; talkQ = []; talkNow = null; talkHold = false; talkDone = null; $('talk').classList.remove('show'); taken = {}; shut = 0; spawned = 0; spawnT = 0; tvOn = false; hurt = 0; hitDir = null; stuck = false; ammoCd = 0; dropT = -1;
+  step = checkpoint = cp; saved.set('cp', cp); const i = STEPS.indexOf(cp); zombies = []; timers = []; clearGore(); talkQ = []; talkNow = null; talkHold = false; talkDone = null; $('talk').classList.remove('show'); taken = {}; shut = 0; spawned = 0; spawnT = 0; tvOn = false; hurt = 0; hitDir = null; stuck = false; ammoCd = 0; dropT = -1;
   Object.assign(player, { hp: 100, pitch: 0, vx: 0, vz: 0, cool: 0, reload: 0, shoveCd: 0, mag: 12, ammo: 48, sinceHit: 9, recoil: 0, y: 1.62, has: { bat: i >= 1, pistol: i >= 4 }, weapon: i >= 4 ? 'pistol' : i >= 1 ? 'bat' : null });
   World.shutterSolid.on = false; setShutter(0); World.doors.room.open = World.doors.exit.open = false; setDoor('room', i >= 1, true); setDoor('exit', i >= 2, true); $('shutter').style.display = 'none';
   Object.assign(Mansik, { x: 18.3, z: -53, pose: 'hide', talk: 0 });
@@ -113,8 +113,20 @@ function aimHit(o, d, max) {                                 // 가장 먼저 �
   }
   return best;
 }
-function damage(e, n, head, kx, kz) {
-  if (e.dead) return; e.hp -= n; e.flash = 1; e.jerk = 1; e.kx += kx; e.kz += kz; e.atk = 0; e.stun = Math.max(e.stun, head ? .4 : .16); if (e.state === 'idle') wake(e); hitMark = 1; $('hitmark').classList.toggle('head', head); headOf(e, hp3); puff(hp3.x, head ? hp3.y : 1.15, hp3.z, head ? 16 : 9, 1.6, '#3d0d0a');
+const gp = new THREE.Vector3(), CRUSH = { left: .7, right: .7, up: .75, slash: .55, down: .12 };   // 방망이로 머리를 쳐서 쓰러뜨릴 때 머리가 날아갈 확률. 아니면 움푹 꺼진다
+// hit: 맞은 곳 p, 힘의 방향 d, 방망이면 kind
+function tear(e, head, hit, dead) {
+  const { p: o, d, kind } = hit, x = o.x, y = o.y, z = o.z;
+  if (!kind) {                                               // 총알: 들어간 구멍과 뒤로 터져 나가는 살
+    wound(e, o, head ? .05 : .045, .02, head); bleed(x, y, z, d.x, d.y + .1, d.z, head ? 1.6 : .85); gp.copy(o).addScaledVector(d, head ? .2 : .26); if (head) wound(e, gp, dead ? .12 : .08, .06, true); flesh(gp.x, gp.y, gp.z, d.x, d.y + .15, d.z, head ? 8 : 3, head ? 5 : 0); if (head) { mist(gp.x, gp.y, gp.z, d.x, d.z, 1.6); Sound.crunch(e); } Sound.wet(e, head ? .55 : .35); return;
+  }
+  bleed(x, y, z, d.x, d.y, d.z, dead ? 2.3 : 1.4); Sound.wet(e, dead ? .7 : .45);
+  if (!head) { wound(e, o, dead ? .13 : .1, .035, false); flesh(x, y, z, d.x, d.y + .1, d.z, dead ? 8 : 5, dead ? 2 : 1, 1.1); return; }
+  Sound.crunch(e); if (dead && Math.random() < CRUSH[kind] && behead(e, d.x * rnd(3, 4.6), kind === 'up' ? 4.4 : rnd(1.6, 2.8), d.z * rnd(3, 4.6))) { headOf(e, hp3); bleed(hp3.x, hp3.y - .1, hp3.z, d.x * .4, .9, d.z * .4, 2); flesh(hp3.x, hp3.y - .08, hp3.z, d.x, .5, d.z, 9, 4); after(.05, () => Sound.wet(e, .8)); return; }
+  wound(e, o, dead ? .165 : .115, dead ? .1 : .06, true); flesh(x, y, z, d.x, d.y + .2, d.z, dead ? 11 : 5, dead ? 7 : 3, dead ? 1.15 : .9);
+}
+function damage(e, n, head, kx, kz, hit) {
+  if (e.dead) return; e.hp -= n; e.flash = 1; e.jerk = 1; e.kx += kx; e.kz += kz; e.atk = 0; e.stun = Math.max(e.stun, head ? .4 : .16); if (e.state === 'idle') wake(e); hitMark = 1; $('hitmark').classList.toggle('head', head); tear(e, head, hit, e.hp <= 0);
   if (e.hp <= 0) { e.dead = .001; e.fall = Math.random() < .75 ? 1 : -1; stats.kills++; if (head) stats.heads++; Sound.thud(e, false); Sound.noise(.3, .25, 350, e); after(.38, () => Sound.thud(e, false)); }
 }
 function shoot() {
@@ -124,10 +136,13 @@ function shoot() {
     let b = .985, tgt = null; for (const e of zombies) { if (e.dead || !e.sees) continue; headOf(e, hp3).sub(eye); hp3.y -= .12; const c = hp3.normalize().dot(fwd); if (c > b) { b = c; tgt = hp3.clone(); } } if (tgt) fwd.copy(tgt);
   }
   const s = .004 + spread * .028; fwd.x += rnd(-s, s); fwd.y += rnd(-s, s); fwd.z += rnd(-s, s); fwd.normalize();
-  const wall = rayWall(eye, fwd, 80), h = aimHit(eye, fwd, wall); if (h) { stats.hits++; damage(h.e, h.head ? 105 : 34, h.head, fwd.x * 1.6, fwd.z * 1.6); Sound.noise(.08, .25, h.head ? 2200 : 900, h.e); } else if (wall < 80) puff(eye.x + fwd.x * wall * .985, eye.y + fwd.y * wall * .985, eye.z + fwd.z * wall * .985, 7, 1.3, '#a59a88', .35);
-  spread = Math.min(1, spread + .3); p.recoil += .022; View.kick = 1; Light.muzzle.intensity = 26; shake = Math.max(shake, .1); Sound.shot(); noiseAt(p.x, p.z, 26);
+  const wall = rayWall(eye, fwd, 80), h = aimHit(eye, fwd, wall); if (h) { stats.hits++; const dead = h.e.hp <= (h.head ? 105 : 34); damage(h.e, h.head ? 105 : 34, h.head, fwd.x * (dead ? 3 : 1.9), fwd.z * (dead ? 3 : 1.9), { p: eye.clone().addScaledVector(fwd, h.t), d: fwd.clone() }); h.e.twist = rnd(-.35, .35); hitStop = Math.max(hitStop, h.head ? .05 : .018); } else if (wall < 80) puff(eye.x + fwd.x * wall * .985, eye.y + fwd.y * wall * .985, eye.z + fwd.z * wall * .985, 7, 1.3, '#a59a88', .35);
+  spread = Math.min(1, spread + .3); p.recoil += .022; View.kick = 1; Light.muzzle.intensity = 26; shake = Math.max(shake, .14); playGun(p.mag ? 'fire' : 'fireLast', .3); { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), q = camera.position; toss(Gore.shell, q.x + c * .13 - s * .32, q.y - .1, q.z - s * .13 - c * .32, c * rnd(1.4, 2.2) + p.vx, rnd(1.6, 2.4), -s * rnd(1.4, 2.2) + p.vz, 1); } Sound.shot(); noiseAt(p.x, p.z, 26);
 }
-function reload() { const p = player; if (p.weapon !== 'pistol' || p.reload > 0 || p.mag >= 12 || p.ammo <= 0) return; p.reload = 1.25; Sound.click(900); after(.55, () => Sound.click(1400)); after(1.05, () => { Sound.click(2200); Sound.thud(null, true); }); }
+function reload() { const p = player; if (p.weapon !== 'pistol' || p.reload > 0 || p.mag >= 12 || p.ammo <= 0) return; 
+  const empty = p.reloadEmpty = p.mag === 0, L = p.reload = p.reloadLen = empty ? 1.95 : 1.6, on = (k, fn) => after(L * k, () => { if (p.reload > 0 && p.weapon === 'pistol') fn(); });   // k: 동작의 어느 지점인지(0~1)
+  on(.08, () => Sound.mech('latch')); on(.13, () => Sound.mech('out')); on(.2, () => dropMag(View.rig?.mag)); on(empty ? .5 : .56, () => Sound.mech('in')); on(empty ? .62 : .74, () => Sound.mech('slap')); if (empty) { on(.8, () => Sound.mech('back')); on(.9, () => { Sound.mech('front'); View.punch.x -= .012; }); }
+}
 // 멈춰 있거나 앞으로 갈 때는 다섯 방향을 번갈아, 옆으로 갈 때는 그쪽으로, 물러설 때는 올려친다
 const COMBO = ['left', 'right', 'down', 'slash', 'up']; let combo = 0, hitStop = 0;
 function swing() {
@@ -139,18 +154,17 @@ function swing() {
     if (state !== 'play') return; let n = 0, killed = false; const rx = -fz, rz = fx;                 // 오른쪽 방향
     for (const e of zombies.filter(e => !e.dead).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))) {
       const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 1; if (d > 2.05 || (dx * fx + dz * fz) / d < (s.targets > 2 ? .5 : .66) || n >= s.targets) continue; n++;
-      const head = p.pitch > -.35 && n === 1 && Math.random() < (kind === 'down' ? .75 : .5), dead = e.hp <= (head ? s.power * 1.4 : s.power), boost = dead ? 1.7 : 1, kx = (rx * s.push[0] + fx * s.push[1]) * boost, kz = (rz * s.push[0] + fz * s.push[1]) * boost;
-      damage(e, head ? s.power * 1.4 : s.power, head, kx, kz); e.stun = Math.max(e.stun, kind === 'up' ? .85 : .6); e.twist = clamp(-s.push[0] * .3, -1, 1) || rnd(-.3, .3); e.jerk = kind === 'down' ? -.7 : 1.5; Sound.crack(e, dead); killed ||= dead;
-      const y = head ? 1.6 * e.scale : 1.25; puff(e.x - dx / d * .2, y, e.z - dz / d * .2, dead ? 34 : 20, 1.3, '#5a0f0b', .6, kx * .7, kind === 'up' ? 2.6 : kind === 'down' ? -.6 : .8, kz * .7);
+      const head = p.pitch > -.35 && n === 1 && Math.random() < (kind === 'down' ? .85 : .62), dead = e.hp <= (head ? s.power * 1.4 : s.power), boost = dead ? 1.7 : 1, kx = (rx * s.push[0] + fx * s.push[1]) * boost, kz = (rz * s.push[0] + fz * s.push[1]) * boost;
+      const y = head ? headOf(e, hp3).y : 1.25, fl = Math.hypot(kx, kz) || 1, side = clamp(-s.push[0] * .03, -.1, .1), at = new THREE.Vector3(e.x - dx / d * .15 + rx * side, y + (kind === 'down' ? .1 : 0), e.z - dz / d * .15 + rz * side); damage(e, head ? s.power * 1.4 : s.power, head, kx, kz, { p: at, d: new THREE.Vector3(kx / fl, kind === 'up' ? .9 : kind === 'down' ? -.35 : .15, kz / fl), kind }); e.stun = Math.max(e.stun, kind === 'up' ? .85 : .6); e.twist = clamp(-s.push[0] * .3, -1, 1) || rnd(-.3, .3); e.jerk = kind === 'down' ? -.7 : 1.5; Sound.crack(e, dead); killed ||= dead;
       if (n === 1) { View.star.position.set(e.x - dx / d * .3, y, e.z - dz / d * .3); View.star.userData.t = 0; View.star.material.rotation = rnd(6.28); View.star.visible = true; }
     }
-    if (n) { hitStop = killed ? .11 : .07; View.hit = 1; View.punch.y = s.twist[0] * .05; View.punch.x = s.twist[1] * .045; View.punch.z = s.twist[0] * .05; shake = Math.max(shake, killed ? .42 : .3); try { navigator.vibrate?.(killed ? 55 : 30); } catch {} }
+    if (n) { hitStop = killed ? .15 : .09; View.zoom = killed ? 1 : .6; View.hit = 1; View.punch.y = s.twist[0] * .05; View.punch.x = s.twist[1] * .045; View.punch.z = s.twist[0] * .05; shake = Math.max(shake, killed ? .52 : .36); try { navigator.vibrate?.(killed ? 55 : 30); } catch {} }
     else { eye.copy(camera.position); camera.getWorldDirection(fwd); const w = rayWall(eye, fwd, 1.5); if (w < 1.5) { puff(eye.x + fwd.x * w * .95, eye.y + fwd.y * w * .95, eye.z + fwd.z * w * .95, 8, 1.2, '#a59a88', .35); Sound.thud(null, true); View.punch.y = s.twist[0] * .02; shake = Math.max(shake, .15); } }
   });
 }
-function shove() { const p = player; if (p.shoveCd > 0 || !p.weapon) return; p.shoveCd = 1.3; View.shove = 0; Sound.swing(); const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw); for (const e of zombies) { if (e.dead) continue; const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 1; if (d > 1.9 || (dx * fx + dz * fz) / d < .3) continue; e.kx += dx / d * 7.5; e.kz += dz / d * 7.5; e.stun = .95; e.atk = 0; e.jerk = 1; Sound.thud(e, false); } }
+function shove() { const p = player; if (p.shoveCd > 0 || !p.weapon) return; p.shoveCd = 1.3; View.shove = 0; if (p.weapon === 'pistol') playGun('melee', .5); Sound.swing(); const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw); for (const e of zombies) { if (e.dead) continue; const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 1; if (d > 1.9 || (dx * fx + dz * fz) / d < .3) continue; e.kx += dx / d * 7.5; e.kz += dz / d * 7.5; e.stun = .95; e.atk = 0; e.jerk = 1; Sound.thud(e, false); } }
 function hitPlayer(e) {
-  const p = player; p.hp -= 11 - ease * 2; p.sinceHit = 0; hurt = 1; shake = Math.max(shake, .35); hitDir = { a: Math.atan2(e.x - p.x, e.z - p.z), t: 1 }; Sound.thud(null, false); Sound.tone(180, .22, 'sawtooth', 100, .12, null, 0, 700);
+  const p = player; p.hp -= 11 - ease * 2; p.sinceHit = 0; hurt = 1; shake = Math.max(shake, .35); hitDir = { a: Math.atan2(e.x - p.x, e.z - p.z), t: 1 }; Sound.thud(null, false); Sound.cry(p.hp <= 0 ? 2 : p.hp < 35 ? 1 : 0); View.punch.z += rnd(.05, .09) * (Math.random() < .5 ? -1 : 1); View.punch.x -= .05; try { navigator.vibrate?.(80); } catch {}
   if (p.hp <= 0) { p.hp = 0; stats.deaths++; ease = Math.min(2, ease + 1); // 쓰러질 때마다 조금 쉬워진다
     taps.clear(); $('dead-tip').textContent = pickOf(['여럿이 붙으면 F로 밀쳐내고 물러나세요.', '머리를 맞히면 한 발에 쓰러집니다.', '좀비가 팔을 뻗을 때 뒤로 빠지면 피할 수 있습니다.', '다친 뒤 잠시 피해 있으면 체력이 조금 돌아옵니다.'].filter(t => !isTouch || !t.includes('F로'))); show('dead'); $('talk').classList.remove('show'); }
 }
@@ -225,8 +239,9 @@ function draw(dt) {
     View.g.visible = state !== 'clear' && state !== 'dead'; shake = Math.max(0, shake - dt * 1.3); const q = shake * shake * .5; if (state === 'dead') { p.y = damp(p.y, .3, 4, dt); }
     camera.position.set(p.x + rnd(-q, q) * .3, p.y - Math.abs(Math.cos(p.bob)) * .035 * Math.min(1, p.speed / 3), p.z); camera.rotation.set(p.pitch + p.recoil + View.punch.x + rnd(-q, q) * .2, p.yaw + View.punch.y + rnd(-q, q) * .2, state === 'dead' ? damp(camera.rotation.z, .9, 4, dt) : View.punch.z + Math.sin(p.bob) * .003 * Math.min(1, p.speed / 3)); if (state !== 'paused') updateLight(time, dt, p);
   }
+  { const z = 1 + (View.zoom = damp(View.zoom ?? 0, 0, 12, dt)) * .035; if (Math.abs(camera.zoom - z) > 1e-4) { camera.zoom = z; camera.updateProjectionMatrix(); } }   // 맞는 순간 화면이 살짝 다가간다
   Object.assign(Sound.ear, { x: camera.position.x, z: camera.position.z, yaw: camera.rotation.y }); Light.muzzle.intensity = damp(Light.muzzle.intensity, 0, 26, dt);
-  if (state === 'dead') for (const e of zombies) if (!e.dead) e.gait += dt * 2; if (state !== 'paused') { const vdt = hitStop > 0 ? dt * .06 : dt; drawDust(vdt); drawView(vdt, p); drawMansik(time, dt, p); } drawZombies(state === 'paused' ? 0 : hitStop > 0 ? dt * .06 : dt); if ((draw.tv = (draw.tv ?? 0) + dt) > .066 && p.z < -46) { draw.tv = 0; drawTV(time, tvOn); }
+  if (state === 'dead') for (const e of zombies) if (!e.dead) e.gait += dt * 2; if (state !== 'paused') { const vdt = hitStop > 0 ? dt * .06 : dt; drawDust(vdt); drawGore(vdt); drawView(vdt, p); drawMansik(time, dt, p); } drawZombies(state === 'paused' ? 0 : hitStop > 0 ? dt * .06 : dt); if ((draw.tv = (draw.tv ?? 0) + dt) > .066 && p.z < -46) { draw.tv = 0; drawTV(time, tvOn); }
   // 화면 표시
   fade = damp(fade, fadeTo, fadeTo ? 3 : 1.4, dt); $('fade').style.opacity = state === 'title' || state === 'clear' || state === 'help' ? 0 : fade; hurt = Math.max(0, hurt - dt * 1.6); $('hurt').style.opacity = live || state === 'paused' ? Math.max(hurt * .8, p.hp < 35 ? .4 + Math.sin(time * 5) * .12 : 0) : state === 'dead' ? .8 : 0;
   if (hitDir && (hitDir.t -= dt * .9) > 0) { $('hit-dir').style.opacity = hitDir.t; $('hit-dir').style.transform = `rotate(${p.yaw - hitDir.a + Math.PI}rad)`; } else $('hit-dir').style.opacity = 0;

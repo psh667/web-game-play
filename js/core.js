@@ -65,6 +65,7 @@ const Sound = {
         const d = this.buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
       if (this.ctx.state === 'suspended') this.ctx.resume();
+      if (this.raw) { const r = this.raw; this.raw = null; this.ctx.decodeAudioData(r, b => { this.voice = b; }, () => {}); }
     } catch {}
   },
   // 소리마다 크기 변화와, 위치가 있으면 좌우 방향·거리를 준다
@@ -101,6 +102,21 @@ const Sound = {
   shot() { this.noise(0.28, 0.55, 2600); this.noise(0.05, 0.5, 9000); this.tone(170, 0.16, 'square', 45, 0.25); },
   swing() { this.noise(0.2, 0.13, 900, null, 'bandpass', 0.06); },
   crack(at, kill) { this.noise(.05, .75, 3800, at, 'bandpass'); this.noise(.16, .7, 900, at); this.tone(190, .09, 'square', 70, .3, at, 0, 1400); this.tone(82, kill ? .3 : .2, 'sine', 34, .8, at); if (kill) this.noise(.22, .4, 480, at, 'lowpass', .03); },
+  wet(at, vol = .4) { this.noise(.16, vol, rnd(500, 900), at, 'lowpass', .012); this.noise(.24, vol * .7, rnd(1300, 2100), at, 'bandpass', .05); this.tone(rnd(120, 170), .13, 'sine', 45, vol * .6, at); },
+  crunch(at) { for (let i = 0; i < 5; i++) setTimeout(() => { this.noise(.035, .6 - i * .08, rnd(1700, 4200), at, 'bandpass'); this.tone(rnd(240, 420), .03, 'square', 90, .12, at, 0, 2200); }, i * rnd(12, 24)); this.noise(.2, .5, 620, at); },
+  ting(at, f = 5200, vol = .1) { this.tone(f * rnd(.94, 1.06), .09, 'sine', f * .98, vol, at); this.tone(f * 1.51, .05, 'sine', f * 1.5, vol * .5, at); this.noise(.02, vol, 6000, at, 'highpass'); },
+  mech(kind) {                                               // 권총 쇳소리: 멈치, 탄창 빠짐, 끼움, 손바닥으로 침, 슬라이드 당김과 놓음
+    const k = { latch: [[.025, .22, 3200, 1500]], out: [[.09, .2, 1500, 0], [.03, .2, 2600, 700]], in: [[.05, .3, 1300, 420], [.03, .35, 3000, 900]], slap: [[.06, .5, 900, 210], [.03, .3, 3400, 1300]], back: [[.09, .3, 2300, 0], [.03, .34, 3600, 1100]], front: [[.04, .55, 2700, 650], [.05, .4, 1300, 240]] }[kind];
+    k.forEach(([t, v, f, g], i) => setTimeout(() => { this.noise(t, v, f, null, 'bandpass'); if (g) this.tone(g, .04, 'square', g * .7, v * .25, null, 0, 3200); }, i * 34));
+  },
+  // 정우의 목소리: assets/voice.mp3 한 파일을 [시작, 길이]로 나눠 쓴다
+  cuts: [[0, .52], [.6, .54], [1.22, .56], [1.864, .57], [2.518, .64], [3.244, .7], [4.024, .87], [4.974, .78], [5.834, 1.56], [7.474, 1.53], [9.084, 1.83]], raw: null, voice: null, saidAt: -9, last: -1,
+  cry(level) {                                               // 0: 윽, 1: 크게 다쳤을 때 비명, 2: 쓰러질 때
+    if (!this.ready) return; const c = this.ctx, t = c.currentTime; if (level < 2 && t - this.saidAt < .4) return; this.saidAt = t;
+    if (!this.voice) { const f = rnd(190, 240); this.tone(f, .1, 'sawtooth', f * 1.35, .2, null, .02, 1100); this.tone(f * 1.3, level ? .6 : .3, 'sawtooth', f * .6, .28, null, .03, 900); return; }
+    const pool = [[0, 1, 2, 3, 4, 5], [6, 7, 8], [9, 10]][level].filter(i => i !== this.last), i = this.last = pool[Math.floor(Math.random() * pool.length)], [at, len] = this.cuts[i], s = c.createBufferSource(), g = c.createGain(); s.buffer = this.voice; s.playbackRate.value = rnd(.94, 1.03); g.gain.value = level ? .95 : .85;
+    if (this.nowCry) try { this.nowCry.stop(t + .03); } catch {} this.nowCry = s; s.connect(g).connect(this.out); s.start(t, at + .03, len);
+  },
   thud(at, hard) { this.noise(0.13, 0.5, hard ? 1200 : 600, at); this.tone(hard ? 150 : 100, 0.13, 'sine', 50, 0.5, at); },
   click(f = 1800) { this.noise(0.03, 0.2, f, null, 'highpass'); },
   door(at) { this.noise(0.5, 0.12, 1400, at, 'bandpass', 0.1); this.tone(210, 0.6, 'sawtooth', 320, 0.03, at, 0.1, 900); },
