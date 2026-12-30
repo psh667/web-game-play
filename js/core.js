@@ -28,7 +28,7 @@ const canvas = renderer.domElement;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#000');
 scene.fog = new THREE.FogExp2('#c98d62', 0.02);
-const camera = new THREE.PerspectiveCamera(72, 1, 0.04, 260);
+const camera = new THREE.PerspectiveCamera(72, 1, 0.04, 1000);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 const composer = new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: isTouch ? 0 : 4 }));

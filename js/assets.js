@@ -25,10 +25,11 @@ const Assets = { sky: false, props: {} };
       }
     }, 9);
     const map = draw(false), r = draw(true); r.colorSpace = THREE.NoColorSpace; Object.assign(M.facade, { map, bumpMap: map, roughnessMap: r, roughness: 1 }); M.facade.color.set('#ffffff'); M.facade.needsUpdate = true;
+    for (const m of World.facades) { Object.assign(m, { map, bumpMap: map, roughnessMap: r, roughness: 1 }); m.color.setRGB(...m.userData.tint); m.needsUpdate = true; }
   };
   const glb = n => new THREE.GLTFLoader().loadAsync(`assets/${n}.glb`);
   const jobs = [
-    photo(M.asphalt, 'asphalt', 3.2, '#e6e0da', 1.2), photo(M.brick, 'brick', 2.4, '#fff1e6', 1.2), photo(M.plaster, 'plaster', 2.6, '#c9c4b8', .9), photo(M.concrete, 'concrete', 3, '#b9b7b4').then(t => facade(t.image)),
+    photo(M.asphalt, 'asphalt', 3.2, '#e6e0da', 1.2), photo(M.brick, 'brick', 2.4, '#fff1e6', 1.2).then(() => { const g = World.greyBrick; for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap']) g[k] = M.brick[k]; Object.assign(g, { bumpMap: null, roughness: 1 }); g.needsUpdate = true; }), photo(M.plaster, 'plaster', 2.6, '#c9c4b8', .9), photo(M.concrete, 'concrete', 3, '#b9b7b4').then(t => facade(t.image)),
     get('sky', true).then(src => {
       // 지평선 아래(사진 속 바다와 난간)는 먼지 낀 색으로 덮는다
       const t = paint(2048, 1024, (g, w, h) => { g.drawImage(src.image, 0, 0, w, h); const q = g.createLinearGradient(0, h * .47, 0, h * .53); q.addColorStop(0, '#6b545000'); q.addColorStop(1, '#6b5450'); g.fillStyle = q; g.fillRect(0, h * .47, w, h * .53); }); t.wrapS = THREE.RepeatWrapping; src.dispose();

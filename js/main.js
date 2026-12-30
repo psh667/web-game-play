@@ -215,7 +215,7 @@ let heart = 0;
 const GOAL_KILLS = 30;
 function story(dt) {
   const p = player;
-  if (step === 'alley' && p.z < -29.5) { step = 'street'; World.nightTo = .4; setGoal('순찰차 옆 권총 줍기', 23.3, -38.6, .5, '권총'); say([['만식', '어이! 거기 학생! 순찰차 옆에 총 떨어져 있어! 그거 들고 뛰어와!'], ['정우', '학생 아닌데… 아무튼 총!']]); }
+  if (step === 'alley' && p.z < -29.5) { step = 'street'; World.nightTo = .4; toast('대전 은행동, 대종로480번길'); setGoal('순찰차 옆 권총 줍기', 23.3, -38.6, .5, '권총'); say([['만식', '어이! 거기 학생! 순찰차 옆에 총 떨어져 있어! 그거 들고 뛰어와!'], ['정우', '학생 아닌데… 아무튼 총!']]); }
   if (step === 'armed' && p.z < LINE - .3 && p.x > 4) { step = 'store'; World.nightTo = .7; setGoal('만식에게 말 걸기', 17.6, -53, 1.7, '만식'); }
   if (step === 'defend') {
     stuck = zombies.some(e => !e.dead && e.x > 8.5 && e.x < 19.5 && e.z < LINE + 1.4); const alive = zombies.reduce((n, e) => n + !e.dead, 0);
@@ -256,7 +256,7 @@ function draw(dt) {
 }
 
 // ----- 시작 -----
-buildLight(); buildRoom(); buildOutside(); buildStore(); buildMansik(); buildView(); Nav.build(); setShutter(0); drawTV(0, false);
+buildLight(); buildRoom(); buildOutside(); buildDaejeon(); buildStore(); buildMansik(); buildView(); Nav.build(); setShutter(0); drawTV(0, false);
 bake(scene, new Set([camera, Mansik.g, Light.sky, View.star, World.shutter, ...World.bags, ...World.cars, ...World.buses, World.goods, ...World.shelves.flatMap(r => r.old), ...Object.values(World.items), ...Object.values(World.doors).map(d => d.g)])); resized(); show('title');
 const clock = new THREE.Clock(), STEP = 1 / 60; let acc = 0, slow = 0, frames = 0;
 for (const [x, z] of [[13, -41], [18, -37], [9, -39.5]]) addZombie(x, z, { idle: true, yaw: -1.4 });

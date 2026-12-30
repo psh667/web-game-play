@@ -135,11 +135,10 @@ function buildOutside() {
   block(12.2, 16.5, -30, 6, -.2, 0, M.asphalt, false, false); block(-46, 62, -46, -30, -.2, 0, M.asphalt, false, false);
   // 원룸 건물 위층과 골목 양쪽 건물
   block(-4.2, 12.2, -2.4, 6.2, 2.8, 8.4, M.brick, false); block(-26, 12.2, -30, -2.4, 0, 8.8, M.brick); block(16.5, 41, -30, 7, 0, 7.6, M.brick); block(12.2, 16.5, 6, 6.4, 0, 4, M.concrete);
-  block(-46, 3.9, -62, -47.5, 0, 12, M.facade); block(20.1, 62, -62, -47.5, 0, 10, M.facade); block(-46, -26, -30, -10, 0, 14, M.facade); block(41, 62, -30, -10, 0, 13, M.facade);
-  block(-26, 12.2, -30.25, -30, 0, 8.6, M.facade, false); block(16.5, 41, -30.25, -30, 0, 7.4, M.facade, false);
+  
   // 보도와 차선
   block(-46, 62, -47.5, -44.6, -.1, .05, M.concrete, false, false); block(-46, 62, -31.6, -30, -.1, .05, M.concrete, false, false);
-  const paintM = plain('#c9c2a4', { roughness: .8 }); for (let x = -44; x < 60; x += 4) if (x < 8 || x > 18) block(x, x + 2, -38.18, -38, 0, .012, plain('#c2912f'), false, false);
+  const paintM = plain('#c9c2a4', { roughness: .8 }); 
   for (let i = 0; i < 9; i++) block(11.2, 16.8, -43.6 + i * 1.3, -42.95 + i * 1.3, 0, .012, paintM, false, false);
   // 양쪽 끝을 막은 버스
   bus(-23, -37, 1.45, '#3c6e4a'); bus(-24.5, -44, .3, '#35589a'); solid(-30, -21, -48, -30, 3); bus(38, -36, 1.7, '#35589a'); bus(39, -44, -.3, '#a03c30'); solid(36, 46, -48, -30, 3);
@@ -151,8 +150,6 @@ function buildOutside() {
   // 골목 창문
   for (const [x, r] of [[12.215, 1], [16.485, -1]]) for (let z = -5; z > -29; z -= 5.6) for (const y of [2, 4.9]) { const on = (z * 7 + y * 3 + r) % 5 < 1; add(new THREE.PlaneGeometry(1.5, 1.1), on ? lit('#b8803c', .8) : M.glass, x, y, z, { ry: r * Math.PI / 2, cast: false }); for (let k = -3; k <= 3; k++) add(box(.03, 1.2, .03), M.metal, x + r * .08, y, z + k * .22, { cast: false }); }
   sign('원룸 있음  보증금 100', '#f0e6b8', '#b3261e', 1.3, .5, 12.215, 1.5, -15.6, Math.PI / 2); sign('주차금지', '#d9d4c4', '#b3261e', 1, .35, 16.485, 1.2, -13.4, -Math.PI / 2);
-  sign('해장국', '#8a1f1a', '#ffe9a8', 5, 1.1, -2, 3.7, -47.47, 0, .5); sign('세탁소', '#1d5c8a', '#fff', 5, 1.1, 25.5, 3.7, -47.47); sign('PC방', '#24243a', '#7fe0ff', 4.6, 1.1, 8, 3.6, -30.27, Math.PI, .6); sign('부동산', '#e8e4d8', '#1d6b3a', 4.6, 1.1, 24, 3.6, -30.27, Math.PI); sign('치킨', '#b2451c', '#fff3c4', 4, 1.1, -13, 3.7, -47.47, 0, .5);
-  for (const x of [-5, 0, 23, 29]) block(x - 1.9, x + 1.9, -47.5, -47.44, .05, 2.9, M.shutter, false);
   // 배달 오토바이
   { const g = new THREE.Group(); scene.add(g); g.position.set(15.3, 0, -28); g.rotation.set(-1.3, .4, 0); for (const x of [-.55, .6]) add(new THREE.TorusGeometry(.2, .06, 8, 16), M.rubber, x, .25, 0, { parent: g }); add(box(.9, .22, .24), plain('#c9302a'), 0, .5, 0, { parent: g }); add(box(.42, .42, .42), plain('#e8b02e'), -.5, .85, 0, { parent: g }); add(cyl(.02, .7, 6), M.metal, .55, .75, 0, { parent: g }); g.position.y = .15; solid(14.7, 16, -28.6, -27.4, .5); }
   // 신호등과 가로등
@@ -221,7 +218,7 @@ function drawTV(t, on) {
 const Light = {};
 function buildLight() {
   const sky = paint(16, 512, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#27304e'); q.addColorStop(.3, '#6b5a72'); q.addColorStop(.42, '#d07a50'); q.addColorStop(.5, '#f3a75c'); q.addColorStop(.53, '#8a5a48'); q.addColorStop(1, '#2a2226'); g.fillStyle = q; g.fillRect(0, 0, w, h); });
-  Light.sky = new THREE.Mesh(new THREE.SphereGeometry(200, 24, 24), new THREE.MeshBasicMaterial({ map: sky, side: THREE.BackSide, fog: false, depthWrite: false })); scene.add(Light.sky);
+  Light.sky = new THREE.Mesh(new THREE.SphereGeometry(200, 24, 24), new THREE.MeshBasicMaterial({ map: sky, side: THREE.BackSide, fog: false, depthWrite: false })); Light.sky.renderOrder = -10; scene.add(Light.sky);
   Light.hemi = new THREE.HemisphereLight('#b9a9b4', '#4a3c34', 1); Light.sun = new THREE.DirectionalLight('#ffab66', 3); scene.add(Light.hemi, Light.sun, Light.sun.target);
   const s = Light.sun; s.castShadow = true; s.shadow.mapSize.setScalar(isTouch ? 1024 : 2048); Object.assign(s.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 110 }); s.shadow.bias = -.0008; s.shadow.normalBias = .04;
   Light.torch = new THREE.SpotLight('#fff0d2', 0, 28, .5, .55, 1); camera.add(Light.torch, Light.torch.target); Light.torch.position.set(.12, -.1, -.52); Light.torch.target.position.set(0, -.05, -6); if (!isTouch) { Light.torch.castShadow = true; Light.torch.shadow.mapSize.setScalar(1024); Light.torch.shadow.bias = -.003; Light.torch.shadow.camera.near = .7; }
@@ -235,7 +232,8 @@ const mixC = (out, a, b, k) => out.set(a).lerp(mixC.t.set(b), k); mixC.t = new T
 function updateLight(t, dt, p) {
   const n = World.night = damp(World.night, World.nightTo ?? 0, .5, dt), l = Light;
   mixC(l.sun.color, '#ffab66', '#7f9ad8', n); l.sun.intensity = lerp(3.2, .7, n); mixC(l.hemi.color, '#c6b3b8', '#5a6da0', n); mixC(l.hemi.groundColor, '#574238', '#1a1c28', n); l.hemi.intensity = lerp(1.7, 1.5, n);
-  mixC(l.sky.material.color, '#ffffff', '#1b2440', n); mixC(scene.fog.color, '#b07a5a', '#0d1220', n); scene.fog.density = lerp(.012, .024, n); scene.environmentIntensity = lerp(.7, .3, n) * (p.z > -2.4 && p.x < 12.2 ? .35 : 1); renderer.toneMappingExposure = lerp(1, 1.25, n);
+  mixC(l.sky.material.color, '#ffffff', '#1b2440', n); mixC(scene.fog.color, '#b07a5a', '#0d1220', n); scene.fog.density = lerp(.0045, .0095, n); scene.environmentIntensity = lerp(.7, .3, n) * (p.z > -2.4 && p.x < 12.2 ? .35 : 1); renderer.toneMappingExposure = lerp(1, 1.25, n);
+  if (World.sky && p.z < -28 && p.z > -52 && (World.sky.at += dt) > .16) { World.sky.at = 0; drawSkyRoad(t); }
   l.sun.position.set(p.x, 0, p.z).add(l.sunVec); l.sun.target.position.set(p.x, 0, p.z); l.sky.position.set(p.x, 0, p.z);
   const inside = p.z > -2.4 && p.x < 12.2, store = p.z < -46; l.torch.intensity = damp(l.torch.intensity, (inside ? 8 : store ? 4 : lerp(6, 34, n)) * clamp((p.front ?? 9) / 5, .16, 1), 9, dt);
   const f = Math.sin(t * 31) * Math.sin(t * 7.3) > .55 ? .15 : 1; l.hall.intensity = 6 * f; l.hallM.color.set('#ffe2b0').multiplyScalar(1.8 * f);

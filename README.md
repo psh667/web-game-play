@@ -19,4 +19,6 @@ three.js 0.180 (MIT), Poly Haven 자료(CC0) 사용
 - 과자 진열대: “Supermarket Potato Chips Shelf Asset” by Rendevr, https://sketchfab.com/3d-models/supermarket-potato-chips-shelf-asset-4e4ccc3074f0474bbfa23611c46a4029
 - 권총과 팔: “fps pistol Animated” by bumstrum, https://sketchfab.com/3d-models/fps-pistol-animated-a8cdd6c2e936484aaf67e1786c8320d9
 
+거리 자료: © OpenStreetMap contributors (ODbL), https://www.openstreetmap.org/copyright
+
 정우 목소리(CC0): qubodup, thebardofblasphemy (OpenGameArt)
