@@ -90,7 +90,7 @@ const things = [
   { id: 'ammo', x: 7.7, y: 1.3, z: -53.2, r: 2.4, text: '챙기기', ok: () => player.has.pistol && ammoCd <= 0 && player.ammo < 72, act() { player.ammo = Math.min(96, player.ammo + 48); ammoCd = 14; Sound.pickup(); toast('탄약 +48'); } },
   ...FOODS.map(f => ({ id: f.id, x: f.x, y: f.y + .25, z: f.z, r: 2.1, text: `${f.name} 먹기`, ok: () => !taken[f.id] && player.hp < 100, act() { taken[f.id] = 1; World.items[f.id].visible = false; player.hp = Math.min(100, player.hp + f.hp); for (const t of [0, .16, .34]) after(t, () => Sound.noise(.09, .35, 1500)); Sound.pickup(); toast(`${f.name}! 체력 +${f.hp}`); after(25, () => { taken[f.id] = 0; World.items[f.id].visible = true; }); } })),
   ...['med1', 'med4'].map((id, i) => { const [x, z] = [[14.8, -6.5], [22.6, -45.6]][i]; return { id, x, y: .3, z, r: 2.3, text: '치료', ok: () => !taken[id] && player.hp < 100, act() { taken[id] = 1; World.items[id].visible = false; player.hp = Math.min(100, player.hp + 50); Sound.pickup(); toast('체력 +50'); } }; }),
-  { id: 'tv', x: 8.6, y: 1.8, z: -59.4, r: 3.6, text: '보기', ok: () => step === 'tv' && tvOn, act() { step = 'end'; say([['미스터 닥터', '시민 여러분, 안심하십시오. 저 미스터 닥터가 치료제를 완성했습니다.'], ['미스터 닥터', '살고 싶은 분은 닥터타워로 오십시오. 한 분도 빠짐없이… 환영합니다.'], ['만식', '들었지? 치료제래! 저 양반 옛날에 시장에서 만병통치약 팔던 사람 같긴 한데….'], ['정우', '그래도 다른 방법이 없잖아요. 가요, 닥터타워로.'], ['무전기', '(치직) …그 방송… 믿지 마라….'], ['정우', '…방금 뭐였지?']], { hold: true, look: { x: 8.6, z: -63.4, y: 1.8 }, done: finish }); } },
+  { id: 'tv', x: 8.6, y: 1.8, z: -63.3, r: 7, text: '보기', ok: () => step === 'tv' && tvOn, act() { step = 'end'; say([['미스터 닥터', '시민 여러분, 안심하십시오. 저 미스터 닥터가 치료제를 완성했습니다.'], ['미스터 닥터', '살고 싶은 분은 닥터타워로 오십시오. 한 분도 빠짐없이… 환영합니다.'], ['만식', '들었지? 치료제래! 저 양반 옛날에 시장에서 만병통치약 팔던 사람 같긴 한데….'], ['정우', '그래도 다른 방법이 없잖아요. 가요, 닥터타워로.'], ['무전기', '(치직) …그 방송… 믿지 마라….'], ['정우', '…방금 뭐였지?']], { hold: true, look: { x: 8.6, z: -63.4, y: 1.8 }, done: finish }); } },
 ];
 let focus = null;
 function findThing() {
@@ -221,6 +221,8 @@ function story(dt) {
   const p = player;
   if (step === 'alley' && p.z < -29.5) { step = 'street'; World.nightTo = .4; toast('대전 은행동, 대종로480번길'); setGoal('순찰차 옆 권총 줍기', 23.3, -38.6, .5, '권총'); say([['만식', '어이! 거기 학생! 순찰차 옆에 총 떨어져 있어! 그거 들고 뛰어와!'], ['정우', '학생 아닌데… 아무튼 총!']]); }
   if (step === 'armed' && p.z < LINE - .3 && p.x > 4) { step = 'store'; World.nightTo = .7; toast('성심당 본점'); setGoal('안쪽 고로케 코너의 만식에게 말 걸기', 17, -62.4, 1.9, '만식'); }
+  // TV 가까이 가면 어느 쪽에서 오든, 버튼을 안 눌러도 방송이 시작된다
+  if (step === 'tv' && tvOn && !talkNow && Math.hypot(p.x - 8.6, p.z + 63.3) < 6.2) things.find(t => t.id === 'tv').act();
   if (step === 'defend') {
     const alive = zombies.reduce((n, e) => n + !e.dead, 0);
     if (dropT < 0) {
